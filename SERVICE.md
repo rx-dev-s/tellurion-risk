@@ -7,6 +7,7 @@ owner: ruoxizhnya
 impact: degrading
 
 requires:
+  - tellurion-contracts
   - tellurion-kit
 required-by: []
 calls: []
@@ -24,8 +25,8 @@ truth:
   tasks: docs/TASKS.md
 
 status: evergreen
-last-verified: 2026-11-11
-verified-by: 2026-11-11 实读 README / AGENTS / ARCHITECTURE / api-schema / db-schema / dataflow / runbook / go.mod / deploy/compose.yaml，并核对 core 的 risk_service 开关；端口、端点数量、表数量未写入
+last-verified: 2026-12-12
+verified-by: 2026-12-12 按工作区 go.mod 复核 requires（补入 tellurion-contracts），并删除正文里的 pin 版本号；其余字段沿用 2026-11-11 实读；端口、端点数量、表数量未写入
 ---
 
 # 服务卡：tellurion-risk
@@ -87,7 +88,7 @@ verified-by: 2026-11-11 实读 README / AGENTS / ARCHITECTURE / api-schema / db-
 | 跨仓 DTO / 契约 | 快照 Go 形状登记在 `tellurion-contracts/risk`，core 消费它 | `tellurion-contracts:docs/API.md` |
 | 对外 HTTP | 规则 / 快照 / 审计 / 事件 / 熔断 / 监控 | `docs/api-schema.md` |
 
-> **已裁（2026-11-11，ADR-040）**：快照形状 / 冻结词表 / `DomainSnapshotHash` / 四个跨仓哨兵的唯一真相 = `contracts/risk`，本仓改**类型别名 + 委托**（`SnapshotHash` → `Snapshot.Hash()`）；`Bundle` / `ParseBundle` / `ForScope` 与参数字典仍留本仓（服务策略）。`go.mod` 已 pin `contracts v0.10.0`。见 `tellurion-docs:docs/adr/adr-040-risk-snapshot-single-source.md`。
+> **已裁（2026-11-11，ADR-040）**：快照形状 / 冻结词表 / `DomainSnapshotHash` / 四个跨仓哨兵的唯一真相 = `contracts/risk`，本仓改**类型别名 + 委托**（`SnapshotHash` → `Snapshot.Hash()`）；`Bundle` / `ParseBundle` / `ForScope` 与参数字典仍留本仓（服务策略）。依赖方向与 pin 见 `go.mod`，跨仓版本矩阵见 core `docs/REPO-MAP.md`。见 `tellurion-docs:docs/adr/adr-040-risk-snapshot-single-source.md`。
 
 ## 6. 坏了怎么办
 
