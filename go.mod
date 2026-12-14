@@ -5,7 +5,7 @@ go 1.26.12
 require (
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/ruoxizhnya/tellurion-contracts v0.22.0
-	github.com/ruoxizhnya/tellurion-kit v0.9.0
+	github.com/ruoxizhnya/tellurion-kit v0.9.1
 	github.com/stretchr/testify v1.12.1
 )
 
