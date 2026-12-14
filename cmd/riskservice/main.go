@@ -23,6 +23,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib" // 注册 "pgx" database/sql 驱动
 	"github.com/ruoxizhnya/tellurion-kit/auth"
 	kithttp "github.com/ruoxizhnya/tellurion-kit/auth/httpadapter"
+	kitotel "github.com/ruoxizhnya/tellurion-kit/otel"
 
 	"tellurion-risk/internal/breaker"
 	"tellurion-risk/internal/event"
@@ -55,6 +56,14 @@ func main() {
 	exposure := flag.String("insecure-exposure", os.Getenv("AUTH_INSECURE_EXPOSURE"),
 		"explicit exposure declaration that opens write endpoints without a secret (only loopback-published is accepted)")
 	flag.Parse()
+
+	// ADR-054 D5：追踪初始化。没有 OTEL_EXPORTER_OTLP_ENDPOINT 时是 no-op
+	// （不导出但装 propagator，traceparent 在这一跳不断）；失败只降级为无追踪。
+	shutdownTracing, traceErr := kitotel.Init(context.Background(), kitotel.ConfigFromEnv("risk-service"))
+	if traceErr != nil {
+		log.Printf("riskservice: tracing disabled (init failed): %v", traceErr)
+	}
+	defer func() { _ = shutdownTracing(context.Background()) }()
 
 	// 启动闸（裁-15 + 三态口径）：
 	//   1. 有 secret ⇒ 按 policy 表全闸；

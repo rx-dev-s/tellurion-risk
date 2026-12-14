@@ -8,6 +8,8 @@ import (
 	"log"
 	"net/http"
 
+	kitotel "github.com/ruoxizhnya/tellurion-kit/otel"
+
 	"tellurion-risk/internal/breaker"
 	"tellurion-risk/internal/event"
 	"tellurion-risk/internal/rule"
@@ -150,7 +152,9 @@ func New(svc *rule.Service, opts ...Option) *Server {
 }
 
 // Handler 返回 HTTP handler。
-func (s *Server) Handler() http.Handler { return s.mux }
+//
+// ADR-054 D5：追踪包在最外层 —— 被鉴权 401/503 拒掉的请求也要有 span。
+func (s *Server) Handler() http.Handler { return kitotel.Handler("risk-service")(s.mux) }
 
 type errorBody struct {
 	Error string `json:"error"`
