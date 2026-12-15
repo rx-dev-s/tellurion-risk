@@ -248,13 +248,15 @@ completed-2026-11-11: `RISK-CONTRACTS-SNAPSHOT-MIGRATION` ✅（快照形状 / �
 > 两族规则参数与「未校准拒绝启用」闸门（`RISK-V2-W1-RULE-CONTRACT-EXT`，`27fbc02`）。
 > 三条验收通过前，`E-V31-2` / `E-V31-3` / `E-V32-3` 在任何仓都**不得声称通过**。
 
-### 3.2 JWT 复验必测项：黑名单复核面的四眼（与 core「配 `JWT_SECRET` 后全闸复验」联动）
+### 3.2 JWT 复验必测项：黑名单复核面的四眼（与 core「配 `JWT_SECRET` 后全闸复验」联动）✅ 2026-12-16
+
+**状态：✅ 已实测完成（2026-12-16 回填；结果见下方「实测」、`reports/v2/E-V31-4/review.md` §4，§二重开条件 3 已改为实测结论）。**
 
 > 背景：core 台账挂着「开放姿态（第 3 态）下验过无人干预、配 `JWT_SECRET` 后必须复验」那一条；
 > 本条是它在 risk 仓的**具体实例**，不能让结论只停在 `docs/api-schema.md` 的注释与 §二重开条件 3 里。
 > 建议挂到 core 复验单的「必测项」清单下（跨仓引用写 `tellurion-risk:path`，不双写正文）。
 
-**现状（如实登记）**：risk 侧复核面只在两种环境下验过——
+**登记时现状（2026-12-01；实测结论见下方 2026-12-16 节）**：risk 侧复核面只在两种环境下验过——
 ① 单测（`internal/httpapi/blacklist_review_test.go`，用 `X-Actor` 头注入身份，非真 JWT）；
 ② 第 3 态（`AUTH_INSECURE_EXPOSURE=loopback-published`）下**所有**调用方 actor 恒为 `open-access`，
 四眼原则使审批/移除恒 `409 blacklist_review_conflict`。即：**「开放姿态下验过无人干预」不覆盖复核面，
@@ -273,6 +275,7 @@ completed-2026-11-11: `RISK-CONTRACTS-SNAPSHOT-MIGRATION` ✅（快照形状 / �
 **通过判据**：7 条全绿且库内 `risk.blacklist_entries.status='removed'`、`risk.blacklist_reviews` 两条留痕都在。
 **重开条件**：core 起「`JWT_SECRET` 全闸复验」隔离栈时同批执行；本仓不单独起栈（避免写窗口）。
 验收后把结果回填本节与 `reports/v2/E-V31-4/review.md`，并把 §二重开条件 3 从「未验证」改为实测结论。
+**执行情况（2026-12-16）**：已在复用的 core JWT 全闸栈执行完毕（未单独起栈），回填见下。
 
 **实测（2026-12-15T17:28Z / 2026-12-16 Asia/Shanghai，已完成）**：复用 QA 的 core JWT 全闸栈
 （`qa` namespace；通过 `tellurion:k8s-gitops` PR 给 risk 注入 `qa-app-secrets/JWT_SECRET` 并移除
