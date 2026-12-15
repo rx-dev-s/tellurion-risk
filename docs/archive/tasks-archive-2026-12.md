@@ -15,6 +15,7 @@
 | `RISK-V2-W1-RULE-CONTRACT-EXT` | v2 两族可选规则 risk 侧（`governance_blacklist` / `overnight_budget`）+ `E-V31-1`/`E-V32-1` | 2026-12-01 | `27fbc02` | [原文](#task-RISK-V2-W1-RULE-CONTRACT-EXT) |
 | `RISK-V2-W2-BLACKLIST-REVIEW` | 治理黑名单复核面（申诉/审批/移除/历史）+ `E-V31-4` | 2026-12-01 | `eee0e2f` | [原文](#task-RISK-V2-W2-BLACKLIST-REVIEW) |
 | `RISK-V2-W2-BLACKLIST-READ` | `POST /api/risk/blacklist/resolve`（service-only 内容寻址只读面） | 2026-12-16 | PR #5 / merge `536cc1e` | [原文](#task-RISK-V2-W2-BLACKLIST-READ) |
+| `RISK-EVENTS-COVERAGE` | 事件回传链路（`risk_service.events_enabled`）隔离栈一次性验证 | 2026-12-16 | ✅ 隔离栈一次性验证（验完即拆） | [原文](#task-RISK-EVENTS-COVERAGE) |
 
 ---
 
@@ -155,3 +156,33 @@
 - **重开条件**：若 core 需要「按 list_id 读当前版本（不要 hash）」或「按 symbol 查名单归属」，须另立单并先改 ADR-0006
   （当前刻意不提供这两个面）；若第 1 态下 service token 的 subject 形状仍被 kit 判 401（`docs/TASKS.md` QT-42 跨仓缺口），
   本端点的生产可达性随该缺口一起等 kit 放宽，本仓不改机制。
+
+---
+
+## 三、2026-12-16 隔离栈一次性验证收口（`RISK-EVENTS-COVERAGE`）
+
+> 来源：`tellurion-risk:docs/TASKS.md` 重开条件「**仅当**出现「隔离栈一次性验证」需求时重开（临时起隔离 PG + 隔离 core / risk，显式把 `events_enabled` 置 true 跑一轮，验完即拆）；**不以任何部署默认开为前提**」。
+> 2026-12-16 按此口径在 QA 环境（单节点 K3s + `qa-ops` 网关）执行一次；验完即拆，未改任何业务代码、未改部署默认值。
+
+<a id="task-RISK-EVENTS-COVERAGE"></a>
+
+### RISK-EVENTS-COVERAGE · 事件回传链路（`risk_service.events_enabled`）未覆盖 [P2] ✅ 2026-12-16（隔离栈一次性验证）
+
+- **① 目标**：把「core 打开 `risk_service.events_enabled` → 事件投递到本仓 `/api/risk/events`」这条链真跑一次。
+- **② 上下文**：出厂 `events_enabled=false`（`tellurion:config/analysis-service.yaml:211`），本仓 `internal/httpapi/monitor.go` 的 `configured:false` 分支与 `api.go` 的「本仓看不见 core 的开关」注释都说明这条链默认不在场上；`SVC-RISK-G3` 只验证了告警 outbox 的 `pending → sent / failed`，**没有**验证 core 真把事件 POST 过来。
+- **③ 要求**：① 真栈打开 `events_enabled=true`，跑一次告警事件从 core outbox 到本仓落库；② 覆盖 401 / 超限 / 重投三种边界；③ 结果写进本节或另立收口记录。
+- **④ 约束与非目标**：不改报文形状与状态词表；不引入 MQ。
+- **⑤ 验收**：本仓侧能看到 core 投递的真实事件行；破坏验证 = 关掉开关 ⇒ 本仓 `/monitor` 报 `configured:false`。
+- **⑥ 边界**：接收面归本仓；投递面归 `tellurion`（`cmd/analysis/wiring/risk_events.go`）。
+- **重开条件**：**仅当**出现「隔离栈一次性验证」需求时重开（临时起隔离 PG + 隔离 core / risk，显式把 `events_enabled` 置 true 跑一轮，验完即拆）；**不以任何部署默认开为前提**。
+- **挂起决定（2026-12-16，主任决定）**：**继续挂起，当前无启用计划**。`risk_service.events_enabled` 出厂仍为 `false`（`tellurion:config/analysis-service.yaml`），本仓与部署清单无任何默认开的覆盖；本条不计开放项、不占施工槽。挂起时间更新至 **2026-12-16**。
+- **最近复核（2026-11-30）：不成立**。出厂默认仍是关——`tellurion:config/analysis-service.yaml:213` 为 `events_enabled: false`（`:196` 的注释同口径：「`events_enabled=false` ⇒ 不注册通道，本部署视为未接入 risk 服务」），仓内示例/部署清单也无任何默认开的覆盖 ⇒ 事件回传链路仍未被任何部署的真实流量覆盖。
+
+> **收口记录（2026-12-16，QA 隔离栈一次性验证，验完即拆；证据 `~/qa-evidence/2026-12-16/05-risk-events-coverage.log`）**
+>
+> - **隔离环境**：`qa-ops` `create_env risk-events-1216` → 隔离库 `env_risk_events_1216`（TTL 7200s）；隔离 broker mock（`brokergateway -mock-prices 600000.SH=10`）；隔离 risk（`riskservice`，QA 真 `JWT_SECRET` ⇒ 全闸，`RISK_EVENTS_EXPECTED=true`）；隔离 core（`analysis-service`，指向隔离库/隔离 risk/隔离 broker，`RISK_SERVICE_EVENTS_ENABLED=true`、`RISK_SERVICE_EVENTS_RELAY_INTERVAL=1s`）；service / admin / viewer 令牌均为用 QA 真 `JWT_SECRET` 现签。
+> - **① 真实事件链（core outbox → 本仓落库）**：隔离 broker 市价买入 `600000.SH` 2,100,000 股 @10 ⇒ 单票仓位 21% > 20%；`POST /api/alerts/force-check`（admin）⇒ `quant.alert_outbox` 行 `pending:0 → sent:0`（约 1s 内）⇒ relay `POST /api/risk/events`（service 真 JWT）返回 `accepted:1` ⇒ `risk.risk_events` 1 行（`run_id=core:alert-loop`、`reason=position_concentration`）；`GET /api/risk/monitor/alerts` 返回 `configured:true` 且含该告警（`count:1`）。
+> - **② 三种边界**：**401** = 无 token / 非法 token 均 `401 unauthenticated`；**超限** = body > 1 MiB ⇒ `400 invalid_params`（`http: request body too large`），限流 300 并发 ⇒ 226×200 + 74×`429 rate_limited` + `Retry-After: 1`；**重投** = 同一事件原样重发 ⇒ `accepted:0 duplicates:1`，`risk.risk_events` 行数 1→1（未重复落库）。
+> - **③ 破坏验证（关开关）**：重起隔离 risk，`RISK_EVENTS_EXPECTED=false` ⇒ `GET /api/risk/monitor/alerts` 返回 `configured:false`。
+> - **验后清理**：进程全杀、`destroy_env risk-events-1216` 已拆库；未触碰共享 QA 部署与 `tellurion:config/analysis-service.yaml`（出厂仍 `false`）。
+> - **口径**：本条 ✅ 仅指「隔离栈一次性验证已收口」；**不构成生产启用**，生产默认仍关闭，将来要默认开启须另立单。
