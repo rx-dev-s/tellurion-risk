@@ -45,7 +45,7 @@ export JWT_SECRET='<与 core 共享的 secret>'   # 不设 + 非回环 = 启动�
 
 | 态 | 启动条件 | 写端点 | 读端点 | 启动日志 |
 |---|---|---|---|---|
-| 1 | `JWT_SECRET` 非空 | 需 `trader` / `admin`（`service` 只开 resolve / events） | 需 `viewer` | `auth=true, open-access=false` |
+| 1 | `JWT_SECRET` 非空 | 需 `trader` / `admin`（`service` 开 resolve / events / blacklist/resolve；最后一条仅 service） | 需 `viewer` | `auth=true, open-access=false` |
 | 2 | 无 secret + 回环 + 无声明 | **一律 `503 auth_unavailable`** | 公开 | WARN：`authentication is not configured` |
 | 3 | 无 secret + `AUTH_INSECURE_EXPOSURE=loopback-published`（任意绑定） | 放开（无鉴权） | 公开 | WARN：`写面无鉴权` + 绑定地址；非回环额外标 `已对外暴露` |
 

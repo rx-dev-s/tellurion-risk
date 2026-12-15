@@ -458,6 +458,44 @@ func (s *BlacklistService) VerifyListVersion(ctx context.Context, listID, claime
 	return VerifyBlacklistListHash(claimed, BlacklistList{ListID: normalized, Entries: entries})
 }
 
+// ResolveList 按内容寻址返回某份名单的内容（core 服务角色的只读面，I-V31.P4/P5 装配）。
+//
+// 语义与 `VerifyListVersion` 同源：用**同一份名单**的条目重新派生 hash，与调用方
+// 声称的 `list_version_hash` 比对。
+//   - 相等 ⇒ 返回名单内容 + 解析时刻（调用方据此落 `as_of`）；
+//   - 不等 ⇒ `ErrBlacklistListNotFound`（内容寻址下「按这个 hash 找不到这份内容」，
+//     与「名单不存在」同类：都不许当成「没有名单」放过去）。
+//
+// 空名单是**合法内容**：空 entries 有其确定的 hash，`claimed` 命中它时返回空
+// entries 的 200，而不是 404 —— 那时「无名单」这份内容确实存在。
+func (s *BlacklistService) ResolveList(ctx context.Context, listID, claimed string) (BlacklistList, time.Time, error) {
+	normalized, err := normalizeListID(listID)
+	if err != nil {
+		return BlacklistList{}, time.Time{}, err
+	}
+	claimed = strings.TrimSpace(claimed)
+	if !sha256HexPattern.MatchString(claimed) {
+		return BlacklistList{}, time.Time{}, fmt.Errorf(
+			"%w: list_version_hash must be a 64-char lowercase sha256 hex", ErrInvalidParams)
+	}
+	entries, err := s.store.ListBlacklistEntries(ctx, normalized)
+	if err != nil {
+		return BlacklistList{}, time.Time{}, err
+	}
+	list := BlacklistList{ListID: normalized, Entries: entries}
+	derived, err := BlacklistListHash(list)
+	if err != nil {
+		// 存储内容编码不出来是服务端事故（坏数据 / 实现漂移）：不吞成 404，交给 500。
+		return BlacklistList{}, time.Time{}, fmt.Errorf("blacklist list %q content cannot be encoded: %v", normalized, err)
+	}
+	if claimed != derived {
+		// 不回吐 derived：那会把「当前内容」的 hash 泄漏给调用方。
+		return BlacklistList{}, time.Time{}, fmt.Errorf(
+			"%w: list %q has no content for the claimed list_version_hash", ErrBlacklistListNotFound, normalized)
+	}
+	return list, s.now().UTC(), nil
+}
+
 // AppealRequest 提交申诉：理由必填，actor 来自鉴权 claims（不由请求体自报）。
 type AppealRequest struct {
 	Symbol string `json:"-"`

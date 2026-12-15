@@ -117,6 +117,8 @@ func (s *Server) routes() []routeSpec {
 	}
 	if s.blacklist != nil {
 		out = append(out,
+			// 服务间只读面：按内容哈希取名单（core 装配 PIT / 订单闸门用）。
+			routeSpec{"POST /api/risk/blacklist/resolve", s.resolveBlacklist},
 			routeSpec{"POST /api/risk/blacklist/{symbol}/appeals", s.submitAppeal},
 			routeSpec{"POST /api/risk/blacklist/{symbol}/appeals/{seq}/approve", s.approveAppeal},
 			routeSpec{"POST /api/risk/blacklist/{symbol}/removals", s.removeBlacklistEntry},
@@ -433,6 +435,8 @@ func classify(err error) (int, string) {
 		return http.StatusConflict, "idempotency_conflict"
 	case errors.Is(err, rule.ErrBlacklistEntryNotFound):
 		return http.StatusNotFound, "blacklist_entry_not_found"
+	case errors.Is(err, rule.ErrBlacklistListNotFound):
+		return http.StatusNotFound, "blacklist_list_not_found"
 	case errors.Is(err, rule.ErrBlacklistReviewNotFound):
 		return http.StatusNotFound, "blacklist_review_not_found"
 	case errors.Is(err, rule.ErrBlacklistReviewConflict):

@@ -9,14 +9,22 @@ import kithttp "github.com/ruoxizhnya/tellurion-kit/auth/httpadapter"
 // 因此每档都要把更高角色显式列进来（kit 不做角色排序）。
 //
 // service 档（裁-17）：`service` 是**服务间**角色（core 代机器调用本仓），不是
-// 「比 admin 低一档」的人角色——它与人角色正交，只在**两条服务间链路**开：
-// `POST /api/risk/resolve`（run 前取快照）与 `POST /api/risk/events`（run 后回传）。
-// `GET /api/risk/audit`（人操作留痕）与规则管理面（rules / approve）**不开**——
-// 审计与审批是人负责的动作，不该由机器凭证代劳。
+// 「比 admin 低一档」的人角色——它与人角色正交，只在**服务间链路**开：
+// `POST /api/risk/resolve`（run 前取快照）、`POST /api/risk/events`（run 后回传）
+// 与 `POST /api/risk/blacklist/resolve`（按内容哈希读名单）。
+// `GET /api/risk/audit`（人操作留痕）、规则管理面（rules / approve）与黑名单复核面
+// **不开**——审计、审批与复核是人负责的动作，不该由机器凭证代劳。
 //
-// ⚠️ 角色 any-of ⇒ **service 必须与 trader / admin 并列写进同一条 Roles**，
-// 不能替换掉它们：kit 不做角色排序，`service` 不是一个「更高 / 更低」的位置。
-// 少了 trader / admin 会让真人调用方被拒；少了 service 则 core 的服务间调用 403。
+// ⚠️ 角色 any-of 的两条并存口径：
+//   - **人机共用的端点**（resolve / events）：service 必须与 trader / admin 并列写进
+//     同一条 Roles，不能替换掉它们——kit 不做角色排序，少了 trader / admin 会让
+//     真人调用方被拒。
+//   - **只对 core 开放的读端点**（`POST /api/risk/blacklist/resolve`）：Roles 就是
+//     `{"service"}`，**不并列人角色**。名单内容带公告时间与有效期（PIT 敏感），
+//     不该成为人角色的通用读面；它的唯一调用方是 core 的 `HTTPBlacklistReader`。
+//   - 第 2 态（无 JWT secret）下所有 POST 一律 503 `auth_unavailable`（auth.go 的
+//     `isWriteRequest`），因此本端点在无 secret 部署里是**关**的——fail-closed，
+//     不会因为「无鉴权」退化成公开面。
 var riskPolicy = kithttp.MustNewPolicy(map[string]kithttp.Rule{
 	// ── 规则管理：写 trader，审批 admin（人操作，不开 service）──
 	"POST /api/risk/rules":              {Roles: []string{"trader", "admin"}},
@@ -44,6 +52,10 @@ var riskPolicy = kithttp.MustNewPolicy(map[string]kithttp.Rule{
 	// ── 治理黑名单复核（V-31.P6）：申诉 trader，审批 / 移除 admin，历史读 viewer ──
 	// 移除是制度的执法动作，与「审批规则」同档（admin）；申诉是业务侧提交，按写口径 trader。
 	// 这四条都不开 service：复核是人负责的动作，机器凭证不代劳。
+	//
+	// blacklist/resolve 是**另一类**：服务间只读面（core 按内容哈希取名单做 PIT / 闸门），
+	// 只对 service 开放，见文件头「只对 core 开放的读端点」。
+	"POST /api/risk/blacklist/resolve":                        {Roles: []string{"service"}},
 	"POST /api/risk/blacklist/{symbol}/appeals":               {Roles: []string{"trader", "admin"}},
 	"POST /api/risk/blacklist/{symbol}/appeals/{seq}/approve": {Roles: []string{"admin"}},
 	"POST /api/risk/blacklist/{symbol}/removals":              {Roles: []string{"admin"}},

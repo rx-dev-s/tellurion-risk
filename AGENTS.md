@@ -12,7 +12,8 @@
 `monitor/exposure` / `alerts` / `evaluate` 三端点（**只读 `risk_events` 聚合/报表**，检测器不搬出 core；
 **全部端点**过鉴权闸：未装配 Authorizer 时 503 拒绝而非放行）。
 审计读 `GET /api/risk/audit`；`actor` 取自鉴权 claims（open-access 记 `open-access`），不再有空串；鉴权实现见 ADR-0005。
-服务间角色 `service`（裁-17）只开 `POST /api/risk/resolve` 与 `POST /api/risk/events` 两条——core 代机器调本仓走它；`/audit` 与规则管理面**不开**（ADR-0006）。
+服务间角色 `service`（裁-17）开 `POST /api/risk/resolve` 与 `POST /api/risk/events`（人机共用，与 `trader` / `admin` 并列）
+以及 `POST /api/risk/blacklist/resolve`（**service-only**，core 按内容哈希读名单，供 PIT / 订单闸门装配）——core 代机器调本仓走它；`/audit`、规则管理面与黑名单复核面**不开**（ADR-0006，2026-12-16 修订段）。
 
 **鉴权三态（2026-11-12；六仓统一口径）**：`JWT_SECRET` 非空 = 第 1 态（按 policy 表全闸）；
 无 secret + 回环 + 无显式声明 = 第 2 态（进程能起，**写端点一律 503 `auth_unavailable`**，读端点公开）；
@@ -25,7 +26,8 @@
 
 **本仓今天的实现**（`internal/rule` / `internal/event` / `internal/breaker` / `internal/pgstore` /
 `internal/httpapi` / `cmd/riskservice`）：规则 4 端点 + 快照 3 端点 + 审计 1 端点 + 事件 1 端点 + 熔断 1 端点 +
-监控 3 端点 + 审批状态机 + 内容寻址 `version_hash` / `risk_rules_hash` + 审计 +
+监控 3 端点 + 黑名单复核 4 端点 + 名单内容读取 1 端点（`POST /api/risk/blacklist/resolve`，service-only） +
+审批状态机 + 内容寻址 `version_hash` / `risk_rules_hash` + 审计 +
 `ParseBundle`（进程内 `risk.Policy` 输入形状）+ 规则参数字典（`internal/rule/params.go`，14 个标量的
 字段名 / 单位 / 取值域；写侧严格、读侧只拒未知键 —— 见 `docs/db-schema.md` §7）+ 事件去重落库 +
 熔断幂等落库 + `risk_events` 聚合读

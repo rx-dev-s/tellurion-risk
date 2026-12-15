@@ -2,16 +2,20 @@ package httpapi
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/ruoxizhnya/tellurion-kit/auth"
+
+	"tellurion-risk/internal/rule"
 )
 
 // serviceRole 是裁-17 定的服务间角色名（core 代机器调用本仓时用）。
 const serviceRole = "service"
 
-// TestPolicy_ServiceRoleScope 把「service 只开两条服务间链路」钉死：
-// `POST /api/risk/resolve` 与 `POST /api/risk/events` 并列开 service；
+// TestPolicy_ServiceRoleScope 把「service 的作用域」钉死：
+// `POST /api/risk/resolve`、`POST /api/risk/events`（人机共用）与
+// `POST /api/risk/blacklist/resolve`（只对 core 开放的名单读取）声明 service；
 // 审计读与规则管理面（rules / approve）**不开**——那些是人负责的动作，
 // 不该由机器凭证代劳。新增档位**不放松**既有语义：viewer 调 resolve 仍 403。
 //
@@ -62,6 +66,24 @@ func TestPolicy_ServiceRoleScope(t *testing.T) {
 	resp, body = h.doAuth(t, http.MethodGet, "/api/risk/audit?rule_id=r-sl", "", service)
 	wantCode(t, resp.StatusCode, body, http.StatusForbidden, "forbidden")
 
+	// service 调名单内容读取 ⇒ 404（hash 全 0 与空名单内容不符），证明角色闸已放行
+	// 到 handler；viewer 调同一条 ⇒ 403（这条只对服务角色开放）。
+	emptyHash, err := rule.BlacklistListHash(rule.BlacklistList{ListID: "default"})
+	if err != nil {
+		t.Fatalf("empty list hash: %v", err)
+	}
+	resp, body = h.doAuth(t, http.MethodPost, "/api/risk/blacklist/resolve",
+		`{"list_id":"default","list_version_hash":"`+strings.Repeat("0", 64)+`"}`, service)
+	wantCode(t, resp.StatusCode, body, http.StatusNotFound, "blacklist_list_not_found")
+	resp, body = h.doAuth(t, http.MethodPost, "/api/risk/blacklist/resolve",
+		`{"list_id":"default","list_version_hash":"`+emptyHash+`"}`, service)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("service blacklist resolve: %d %s", resp.StatusCode, body)
+	}
+	resp, body = h.doAuth(t, http.MethodPost, "/api/risk/blacklist/resolve",
+		`{"list_id":"default","list_version_hash":"`+emptyHash+`"}`, viewer)
+	wantCode(t, resp.StatusCode, body, http.StatusForbidden, "forbidden")
+
 	// service 调规则管理面 ⇒ 403（建规则 / 审批都不开）。
 	resp, body = h.doAuth(t, http.MethodPost, "/api/risk/rules", createBody, service)
 	wantCode(t, resp.StatusCode, body, http.StatusForbidden, "forbidden")
@@ -73,13 +95,14 @@ func TestPolicy_ServiceRoleScope(t *testing.T) {
 	wantCode(t, resp.StatusCode, body, http.StatusForbidden, "forbidden")
 }
 
-// TestPolicy_ServiceRoleDeclaredExactlyTwice 钉住 service 的**作用域**：
-// 只在 resolve 与 events 两条端点上声明，别处多一条就是权限面被悄悄放大
-// （禁区：audit / rules / approve 一律不开 service）。
-func TestPolicy_ServiceRoleDeclaredExactlyTwice(t *testing.T) {
+// TestPolicy_ServiceRoleDeclaredScope 钉住 service 的**作用域**：
+// 只在 resolve / events / blacklist/resolve 三条端点上声明，别处多一条就是权限面
+// 被悄悄放大（禁区：audit / rules / approve / 黑名单复核一律不开 service）。
+func TestPolicy_ServiceRoleDeclaredScope(t *testing.T) {
 	allowed := map[string]bool{
-		"POST /api/risk/resolve": true,
-		"POST /api/risk/events":  true,
+		"POST /api/risk/resolve":           true,
+		"POST /api/risk/events":            true,
+		"POST /api/risk/blacklist/resolve": true,
 	}
 	declared := 0
 	for route, rule := range PolicyEntries() {
@@ -107,8 +130,10 @@ func TestPolicy_ServiceRoleDeclaredExactlyTwice(t *testing.T) {
 }
 
 // TestPolicy_ServiceRoleCoexistsWithHumanRoles 钉住「any-of 且并列」的写法：
-// 两条服务间端点上，service 必须与真人角色（trader / admin）**同在一条 Roles**。
+// 人机共用的服务间端点上，service 必须与真人角色（trader / admin）**同在一条 Roles**。
 // 角色列表不做排序，所以「service 顶替 trader/admin」会让真人调用方直接 403。
+//
+// 只对 core 开放的名单读取端点不走这条：它必须是 service-only（见下一个用例）。
 func TestPolicy_ServiceRoleCoexistsWithHumanRoles(t *testing.T) {
 	for _, route := range []string{"POST /api/risk/resolve", "POST /api/risk/events"} {
 		rule, ok := PolicyEntries()[route]
@@ -124,5 +149,19 @@ func TestPolicy_ServiceRoleCoexistsWithHumanRoles(t *testing.T) {
 				t.Errorf("route %q roles %v must include %q", route, rule.Roles, want)
 			}
 		}
+	}
+}
+
+// TestPolicy_BlacklistResolveIsServiceOnly 钉住名单读取端点的**独占性**：
+// Roles 必须恰好是 `{"service"}`，不能并列任何真人角色——名单内容带公告时间与
+// 有效期（PIT 敏感），不该成为人角色的通用读面。
+func TestPolicy_BlacklistResolveIsServiceOnly(t *testing.T) {
+	const route = "POST /api/risk/blacklist/resolve"
+	rule, ok := PolicyEntries()[route]
+	if !ok {
+		t.Fatalf("route %q has no policy entry", route)
+	}
+	if len(rule.Roles) != 1 || rule.Roles[0] != serviceRole {
+		t.Fatalf("route %q roles = %v, want exactly [%q]", route, rule.Roles, serviceRole)
 	}
 }
