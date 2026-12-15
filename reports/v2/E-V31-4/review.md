@@ -51,3 +51,26 @@ go test ./... -count=1 -coverprofile=coverage.out               → exit 0；tot
 > 本仓对 PIT 的口径：`BlacklistEntry.ActiveAt` 以 `[effective_from, expires_at)` 判定，
 > `UpsertEntry` 拒收「公告时间为未来」的条目——**入库 ≠ 生效**；core 的回测腿必须复用同一语义
 > （按 `announce_time` / `effective_from` 而不是「抓取时间」生效）。
+
+## 4. JWT 全闸复验实测（2026-12-15T17:28Z，§3.2）
+
+环境：复用 QA 的 core JWT 全闸栈（`qa` namespace）。同一栈上 risk 原为第 3 态（开放姿态），
+经 `tellurion:k8s-gitops` PR 注入 `qa-app-secrets/JWT_SECRET` 并移除 `AUTH_INSECURE_EXPOSURE` 后切到
+第 1 态（启动日志 `auth=true open-access=false`），analysis-service / worker 同批注入
+`RISK_SERVICE_RESOLVE_TOKEN`（`QA_PEER_SERVICE_TOKEN`）以通过 risk 的 service 档 resolve。
+用 `mint_qa_tokens.py --mint` 临时签出 trader-a / admin-b / admin-self / viewer 真 HS256 token；
+证据日志（主机侧，未含 token 明文）：`/home/ruoxi/qa-evidence/2026-12-16/03-risk-3.2-jwt-foureyes.log`。
+
+| # | 用例（§3.2） | 实测 | 说明 |
+|---|---|---|---|
+| 1 | trader A 申诉 | `201` `pending` `actor=trader-a` | 标的 `QA3232.SH` |
+| 2 | admin B 重复申诉同标的 | `409 blacklist_review_conflict` | 同标的只许一条待决 |
+| 3 | trader A 审批自己的申诉 | **`403`** | 契约实测：`policy.go` 审批只开 admin 档，角色策略先于四眼判定；原文写 `409`，以契约为准并登记差异 |
+| 4 | admin B 审批 | `200` `approved` `decided_by=admin-b` `decided_at≠空` | |
+| 5 | trader A 执行移除 | **`403`** | 同上：移除只开 admin 档，未到达四眼判定；原文写 `409` |
+| 6 | admin B 移除 | `200` `applied`；`GET …/reviews` 两条按 `seq` 升序；库内 `status=removed` + 2 条留痕 | |
+| 7 | 无 token / viewer | 无 token→`401`；viewer 调 1/3/5→`403`；viewer `GET reviews`→`200` | |
+| 补 | 四眼正证（`QA3233.SH`，admin-self） | 自批 `409`、自移 `409`；换 admin B 审批/移除各 `200`；库内 `removed` + 2 条留痕 | 用具备 admin 角色的同一 actor 真正触达四眼领域判定 |
+
+结论：第 1 态下复核面 7 条主路径与四眼正证全部实测通过；第 3 态（开放姿态）的四眼取舍维持原裁决，
+若主任要求第 3 态也能复核须先裁决豁免口径。
