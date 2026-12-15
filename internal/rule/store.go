@@ -1,7 +1,6 @@
 package rule
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -393,15 +392,7 @@ func sameSnapshotRules(a, b []SnapshotRule) bool {
 			a[i].Scope != b[i].Scope || a[i].Type != b[i].Type || a[i].VersionHash != b[i].VersionHash {
 			return false
 		}
-		pa, err := canonicalParams(a[i].Params)
-		if err != nil {
-			return false
-		}
-		pb, err := canonicalParams(b[i].Params)
-		if err != nil {
-			return false
-		}
-		if !bytes.Equal(pa, pb) {
+		if !sameCanonicalParams(a[i].Params, b[i].Params) {
 			return false
 		}
 	}

@@ -170,6 +170,31 @@ type ruleBody struct {
 	VersionHash string `json:"version_hash"`
 }
 
+// ruleBodyFrom 把一次写操作（create / update / approve）的结果装成统一响应形状。
+// ruleID 显式传入：建规则时身份来自 definition，改/批时来自 revision。
+func ruleBodyFrom(ruleID string, rev rule.Revision) ruleBody {
+	return ruleBody{
+		RuleID:      ruleID,
+		Revision:    rev.Revision,
+		Status:      string(rev.Status),
+		VersionHash: rev.VersionHash,
+	}
+}
+
+// bindRuleID 对齐请求体与路径里的 rule_id：体里缺省取路径值，给了但与路径不一致
+// 即 400（否则 body 与 path 可以指向两条不同的规则）。
+func bindRuleID(w http.ResponseWriter, r *http.Request, bodyID *string) bool {
+	pathID := r.PathValue("id")
+	if *bodyID == "" {
+		*bodyID = pathID
+	}
+	if *bodyID != pathID {
+		writeInvalidParams(w, errors.New("rule_id in body does not match path"))
+		return false
+	}
+	return true
+}
+
 type listBody struct {
 	Rules []rule.RuleView `json:"rules"`
 	Count int             `json:"count"`
@@ -217,12 +242,7 @@ func (s *Server) createRule(w http.ResponseWriter, r *http.Request) {
 	if created {
 		status = http.StatusCreated
 	}
-	writeJSON(w, status, ruleBody{
-		RuleID:      def.RuleID,
-		Revision:    rev.Revision,
-		Status:      string(rev.Status),
-		VersionHash: rev.VersionHash,
-	})
+	writeJSON(w, status, ruleBodyFrom(def.RuleID, rev))
 }
 
 func (s *Server) updateRule(w http.ResponseWriter, r *http.Request) {
@@ -231,12 +251,7 @@ func (s *Server) updateRule(w http.ResponseWriter, r *http.Request) {
 		writeInvalidParams(w, err)
 		return
 	}
-	pathID := r.PathValue("id")
-	if req.RuleID == "" {
-		req.RuleID = pathID
-	}
-	if req.RuleID != pathID {
-		writeInvalidParams(w, errors.New("rule_id in body does not match path"))
+	if !bindRuleID(w, r, &req.RuleID) {
 		return
 	}
 	req.Actor = actorOf(r)
@@ -245,12 +260,7 @@ func (s *Server) updateRule(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, ruleBody{
-		RuleID:      rev.RuleID,
-		Revision:    rev.Revision,
-		Status:      string(rev.Status),
-		VersionHash: rev.VersionHash,
-	})
+	writeJSON(w, http.StatusOK, ruleBodyFrom(rev.RuleID, rev))
 }
 
 func (s *Server) approveRule(w http.ResponseWriter, r *http.Request) {
@@ -259,12 +269,7 @@ func (s *Server) approveRule(w http.ResponseWriter, r *http.Request) {
 		writeInvalidParams(w, err)
 		return
 	}
-	pathID := r.PathValue("id")
-	if req.RuleID == "" {
-		req.RuleID = pathID
-	}
-	if req.RuleID != pathID {
-		writeInvalidParams(w, errors.New("rule_id in body does not match path"))
+	if !bindRuleID(w, r, &req.RuleID) {
 		return
 	}
 	req.Actor = actorOf(r)
@@ -273,12 +278,7 @@ func (s *Server) approveRule(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, ruleBody{
-		RuleID:      rev.RuleID,
-		Revision:    rev.Revision,
-		Status:      string(rev.Status),
-		VersionHash: rev.VersionHash,
-	})
+	writeJSON(w, http.StatusOK, ruleBodyFrom(rev.RuleID, rev))
 }
 
 func (s *Server) listRules(w http.ResponseWriter, r *http.Request) {

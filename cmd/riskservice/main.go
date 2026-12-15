@@ -265,16 +265,7 @@ func envBoolDefault(name string, def bool) bool {
 
 // envBool 读布尔开关；缺省与非法值一律 false（非法值告警，不猜）。
 func envBool(name string) bool {
-	raw := strings.TrimSpace(os.Getenv(name))
-	if raw == "" {
-		return false
-	}
-	v, err := strconv.ParseBool(raw)
-	if err != nil {
-		log.Printf("riskservice: ignoring invalid %s=%q (want true/false)", name, raw)
-		return false
-	}
-	return v
+	return envBoolDefault(name, false)
 }
 
 // stores 汇总本进程装配的各个 Store；PG 模式下同一个 *pgstore.Store 满足全部端口。

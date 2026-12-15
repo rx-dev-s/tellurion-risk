@@ -188,11 +188,16 @@ func sameContent(a, b Revision) bool {
 	if a.Scope != b.Scope || a.Type != b.Type || a.Description != b.Description {
 		return false
 	}
-	pa, err := canonicalParams(a.Params)
+	return sameCanonicalParams(a.Params, b.Params)
+}
+
+// sameCanonicalParams 比对两份 params 的规范化字节；任一侧无法规范化即判为不同。
+func sameCanonicalParams(a, b json.RawMessage) bool {
+	pa, err := canonicalParams(a)
 	if err != nil {
 		return false
 	}
-	pb, err := canonicalParams(b.Params)
+	pb, err := canonicalParams(b)
 	if err != nil {
 		return false
 	}
