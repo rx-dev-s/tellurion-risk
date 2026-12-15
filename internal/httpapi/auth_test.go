@@ -180,6 +180,8 @@ func TestAuth_NoSecretFailsClosedOnWrites(t *testing.T) {
 		{http.MethodPost, "/api/risk/resolve", `{"ruleset":"latest"}`},
 		{http.MethodPost, "/api/risk/events", `{"events":[]}`},
 		{http.MethodPost, "/api/risk/breakers", `{"command_id":"c-1"}`},
+		{http.MethodPost, "/api/risk/blacklist/resolve",
+			`{"list_id":"default","list_version_hash":"0000000000000000000000000000000000000000000000000000000000000000"}`},
 	}
 	for _, tc := range writes {
 		resp, body := h.doAuth(t, tc.method, tc.path, tc.body, "")

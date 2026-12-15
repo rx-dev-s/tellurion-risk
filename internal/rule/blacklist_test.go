@@ -516,3 +516,77 @@ func TestListVersion_RequiresListID(t *testing.T) {
 		t.Fatalf("被拒的写入不该落行: len=%d err=%v", len(entries), err)
 	}
 }
+
+// TestResolveList_ContentAddressedRead 按内容哈希读名单（core 服务间只读面）：
+// hash 与内容一致才返回内容 + 解析时刻；不一致即 ErrBlacklistListNotFound，
+// 不许返回空名单冒充「没有黑名单」。
+func TestResolveList_ContentAddressedRead(t *testing.T) {
+	ctx := context.Background()
+	svc := newBlacklistSvc(t)
+	seedListEntry(t, svc, ctx, "gov", "600000.SH", "立案调查")
+
+	hash, err := svc.ListVersion(ctx, "gov")
+	if err != nil {
+		t.Fatalf("ListVersion: %v", err)
+	}
+	list, resolvedAt, err := svc.ResolveList(ctx, "gov", hash)
+	if err != nil {
+		t.Fatalf("ResolveList(正确 hash): %v", err)
+	}
+	if list.ListID != "gov" || len(list.Entries) != 1 || list.Entries[0].Symbol != "600000.SH" {
+		t.Fatalf("ResolveList 内容 = %+v", list)
+	}
+	if !resolvedAt.Equal(blacklistReviewNow()) {
+		t.Fatalf("resolvedAt = %s, want %s（取服务时钟）", resolvedAt, blacklistReviewNow())
+	}
+
+	// 未知 hash ⇒ 404 等价哨兵（内容寻址找不到这份内容）。
+	if _, _, err := svc.ResolveList(ctx, "gov", strings.Repeat("0", 64)); !errors.Is(err, ErrBlacklistListNotFound) {
+		t.Fatalf("hash 不符: want ErrBlacklistListNotFound, got %v", err)
+	}
+	// 同内容不同名单：hash 对得上「那份内容」，但对不上「这份名单 ⇒ 也不许返回。
+	seedListEntry(t, svc, ctx, "other", "000001.SZ", "退市整理")
+	otherHash, err := svc.ListVersion(ctx, "other")
+	if err != nil {
+		t.Fatalf("ListVersion(other): %v", err)
+	}
+	if _, _, err := svc.ResolveList(ctx, "gov", otherHash); !errors.Is(err, ErrBlacklistListNotFound) {
+		t.Fatalf("跨名单 hash: want ErrBlacklistListNotFound, got %v", err)
+	}
+}
+
+// TestResolveList_EmptyListIsContent 空名单也是可寻址内容：命中空内容 hash 时返回
+// 空条目（nil 由传输层编码成 []），不是 404 —— 「无名单」与「找不到」必须可区分。
+func TestResolveList_EmptyListIsContent(t *testing.T) {
+	ctx := context.Background()
+	svc := newBlacklistSvc(t)
+	hash, err := svc.ListVersion(ctx, "gov")
+	if err != nil {
+		t.Fatalf("ListVersion: %v", err)
+	}
+	list, _, err := svc.ResolveList(ctx, "gov", hash)
+	if err != nil {
+		t.Fatalf("ResolveList(空名单): %v", err)
+	}
+	if len(list.Entries) != 0 {
+		t.Fatalf("空名单条目 = %d, want 0", len(list.Entries))
+	}
+}
+
+// TestResolveList_RejectsBadParams 参数闸：名单标识缺失 / hash 不是 64 位小写 hex
+// 一律 ErrInvalidParams（400），不能落到「按坏 hash 查内容」。
+func TestResolveList_RejectsBadParams(t *testing.T) {
+	ctx := context.Background()
+	svc := newBlacklistSvc(t)
+	valid := strings.Repeat("a", 64)
+	for _, listID := range []string{"", "  "} {
+		if _, _, err := svc.ResolveList(ctx, listID, valid); !errors.Is(err, ErrInvalidParams) {
+			t.Fatalf("ResolveList(%q): want ErrInvalidParams, got %v", listID, err)
+		}
+	}
+	for _, claimed := range []string{"", "  ", strings.Repeat("A", 64), valid[:63], valid + "0"} {
+		if _, _, err := svc.ResolveList(ctx, "gov", claimed); !errors.Is(err, ErrInvalidParams) {
+			t.Fatalf("ResolveList(hash=%q): want ErrInvalidParams, got %v", claimed, err)
+		}
+	}
+}

@@ -43,4 +43,8 @@ var (
 	ErrBlacklistReviewConflict = errors.New("blacklist review conflict")
 	// ErrBlacklistHashMismatch 名单内容与声称的 list_version_hash 不符（内容寻址被破坏）。
 	ErrBlacklistHashMismatch = errors.New("blacklist list version hash mismatch")
+	// ErrBlacklistListNotFound 按内容寻址找不到这份名单：该 list_id 当前内容派生出的
+	// hash 与声称值不符（内容寻址下「按这个 hash 找不到这份内容」）。消费方必须
+	// fail-closed，不得当成「没有名单」放过去。
+	ErrBlacklistListNotFound = errors.New("blacklist list not found for claimed version hash")
 )

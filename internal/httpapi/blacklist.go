@@ -4,12 +4,14 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"tellurion-risk/internal/rule"
 )
 
 // 本文件是 V-31 复核面（I-V31.P6 / E-V31-4）的传输层：
 //
+//	POST /api/risk/blacklist/resolve                        按内容哈希读取名单（service 专用）
 //	POST /api/risk/blacklist/{symbol}/appeals                    提交申诉（理由必填）
 //	POST /api/risk/blacklist/{symbol}/appeals/{seq}/approve      审批申诉（四眼：审批人 ≠ 申诉人）
 //	POST /api/risk/blacklist/{symbol}/removals                   移除（理由必填 + 已批准申诉）
@@ -31,6 +33,54 @@ type reviewsBody struct {
 	Symbol  string                     `json:"symbol"`
 	Reviews []rule.BlacklistReviewView `json:"reviews"`
 	Count   int                        `json:"count"`
+}
+
+// resolveBlacklistRequest 是内容寻址读取的入参：名单标识 + 声称的名单版本哈希。
+// 两者都必须给：hash 不含 list_id（同内容不同名单同 hash），只凭 hash 无法判定
+// 「哪份名单的内容」，也就无法拒掉「hash 与名单不匹配」。
+type resolveBlacklistRequest struct {
+	ListID          string `json:"list_id"`
+	ListVersionHash string `json:"list_version_hash"`
+}
+
+// resolveBlacklistBody 是名单内容的线上形状。entries 与 contracts/risk.BlacklistList
+// 的条目形状逐字段同源（`rule.BlacklistEntry` 就是 contracts 的别名，ADR-040 D2），
+// 因此 core 拿到后可直接按 `BlacklistList.Hash()` 重新派生校验，无需第二套映射。
+// `resolved_at` 是本次解析的服务端时刻，供调用方落 `as_of`。
+type resolveBlacklistBody struct {
+	ListID          string                `json:"list_id"`
+	ListVersionHash string                `json:"list_version_hash"`
+	EntryCount      int                   `json:"entry_count"`
+	Entries         []rule.BlacklistEntry `json:"entries"`
+	ResolvedAt      time.Time             `json:"resolved_at"`
+}
+
+// resolveBlacklist 按内容哈希返回名单内容（只对 service 角色开放）。
+//
+// 只读：不写库、不改条目；找不到（hash 与当前内容不符）/ 参数非法分别 404 / 400。
+// 空名单是合法内容（空 entries + 其确定的 hash），返回 200 而非 404。
+func (s *Server) resolveBlacklist(w http.ResponseWriter, r *http.Request) {
+	var body resolveBlacklistRequest
+	if err := decodeBody(w, r, &body); err != nil {
+		writeInvalidParams(w, err)
+		return
+	}
+	list, resolvedAt, err := s.blacklist.ResolveList(r.Context(), body.ListID, body.ListVersionHash)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	entries := list.Entries
+	if entries == nil {
+		entries = []rule.BlacklistEntry{}
+	}
+	writeJSON(w, http.StatusOK, resolveBlacklistBody{
+		ListID:          list.ListID,
+		ListVersionHash: body.ListVersionHash,
+		EntryCount:      len(entries),
+		Entries:         entries,
+		ResolvedAt:      resolvedAt,
+	})
 }
 
 func (s *Server) submitAppeal(w http.ResponseWriter, r *http.Request) {

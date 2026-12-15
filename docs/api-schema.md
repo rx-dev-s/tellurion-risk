@@ -1,16 +1,17 @@
 ---
 status: active
-last-verified: 2026-12-01
-verified-by: 2026-12-01 `contracts v0.13.0` 对齐（§1.1 增 `parameter_bounds` 第三族：三阈值缺键/null = 未登记、显式 0 拒收，键集与域委托 contracts 唯一裁定；名单内容 hash 改委托 contracts `BlacklistList.Hash()`）；此前 2026-12-01 V-31 复核面落地（`RISK-V2-W2-BLACKLIST-REVIEW`）：新增 4 条黑名单复核端点 + 3 个错误码（`blacklist_entry_not_found` / `blacklist_review_not_found` / `blacklist_review_conflict`）；此前 2026-11-11 文档对齐审计 —— `SVC-CORE-RISK-RETIRE`（2026-11-09）与 `SVC-RISK-G2/G3/G4`（2026-11-10）收口后校准：探针腿已真跑、core 消费走 `contracts/risk` + `risk.PolicyFromSnapshot`（不经 `ParseBundle`）、`risk_manager.*` 已删；此前 G1 施工（`/healthz` `/readyz`、限流、错误码闭合表）+ G4 施工（`configured` 判别位、失败语义五类）
+last-verified: 2026-12-16
+verified-by: 2026-12-16 新增名单内容读取端点 `POST /api/risk/blacklist/resolve`（service-only，core `HTTPBlacklistReader` 的唯一服务端）；此前 2026-12-01 `contracts v0.13.0` 对齐（§1.1 增 `parameter_bounds` 第三族：三阈值缺键/null = 未登记、显式 0 拒收，键集与域委托 contracts 唯一裁定；名单内容 hash 改委托 contracts `BlacklistList.Hash()`）；此前 2026-12-01 V-31 复核面落地（`RISK-V2-W2-BLACKLIST-REVIEW`）：新增 4 条黑名单复核端点 + 3 个错误码（`blacklist_entry_not_found` / `blacklist_review_not_found` / `blacklist_review_conflict`）；此前 2026-11-11 文档对齐审计 —— `SVC-CORE-RISK-RETIRE`（2026-11-09）与 `SVC-RISK-G2/G3/G4`（2026-11-10）收口后校准：探针腿已真跑、core 消费走 `contracts/risk` + `risk.PolicyFromSnapshot`（不经 `ParseBundle`）、`risk_manager.*` 已删；此前 G1 施工（`/healthz` `/readyz`、限流、错误码闭合表）+ G4 施工（`configured` 判别位、失败语义五类）
 ---
 
 # API Schema — tellurion-risk
 
-> **实现状态（2026-10-25，2026-11-07 补 G1，2026-11-10 收口 G2/G3/G4，2026-12-01 增 V-31 复核面）**：**规则管理 4 端点 + 快照 3 端点 + 审计读 1 端点 + 事件回传 1 端点 +
-> 熔断 1 端点 + 监控 3 端点 + 黑名单复核 4 端点已落地，且全部过鉴权闸**；**公开探针 `/healthz` / `/readyz` 与按身份限流已落（G1，2026-11-07）**
+> **实现状态（2026-10-25，2026-11-07 补 G1，2026-11-10 收口 G2/G3/G4，2026-12-01 增 V-31 复核面，2026-12-16 增名单内容读取）**：**规则管理 4 端点 + 快照 3 端点 + 审计读 1 端点 + 事件回传 1 端点 +
+> 熔断 1 端点 + 监控 3 端点 + 黑名单复核 4 端点 + 名单内容读取 1 端点已落地，且全部过鉴权闸**；**公开探针 `/healthz` / `/readyz` 与按身份限流已落（G1，2026-11-07）**
 > （`POST /rules`、`PUT /rules/{id}`、`POST /rules/{id}/approve`、`GET /rules`、`POST /resolve`、
 > `GET /snapshots/{hash}`、`GET /snapshots/{hash}/bundle`、`GET /audit`、`POST /events`、`POST /breakers`、
 > `GET /monitor/exposure`、`GET /monitor/alerts`、`POST /monitor/evaluate`、
+> `POST /blacklist/resolve`、
 > `POST /blacklist/{symbol}/appeals`、`POST /blacklist/{symbol}/appeals/{seq}/approve`、
 > `POST /blacklist/{symbol}/removals`、`GET /blacklist/{symbol}/reviews`）。
 > 实现在 `internal/rule`（快照内容寻址 + `ParseBundle` 进程内边界）、`internal/event`（事件校验 + 去重键 +
@@ -28,10 +29,12 @@ verified-by: 2026-12-01 `contracts v0.13.0` 对齐（§1.1 增 `parameter_bounds
 > 无 secret + 显式 `AUTH_INSECURE_EXPOSURE=loopback-published` = 第 3 态（写面开放 + 启动 WARN 点名）；
 > 无 secret + 非回环 + 无声明 = **拒绝启动**。「没配 secret」不等于「已通过」。
 > 审计 `actor` 从 claims 填（open-access 记 `open-access`），不再有空串。
-> **服务间档 `service`（2026-10-25，裁-17 + ADR-0006）**：`service` 是**服务间**角色（core 代机器调用），
-> 与人角色正交、不是「比 admin 低一档」；只开 `POST /api/risk/resolve` 与 `POST /api/risk/events`
-> 两条端点，`GET /api/risk/audit` 与规则管理面**不开**。角色 any-of 且 kit 不做排序 ⇒ `service`
-> 与 `trader` / `admin` **并列**写在同一条 `Roles` 里。
+> **服务间档 `service`（2026-10-25，裁-17 + ADR-0006；2026-12-16 增一条）**：`service` 是**服务间**角色（core 代机器调用），
+> 与人角色正交、不是「比 admin 低一档」；开 `POST /api/risk/resolve`、`POST /api/risk/events`
+> 与 `POST /api/risk/blacklist/resolve` 三条端点，`GET /api/risk/audit`、规则管理面与黑名单复核面**不开**。
+> 前两条是**人机共用**（角色 any-of 且 kit 不做排序 ⇒ `service` 与 `trader` / `admin` **并列**写在同一条 `Roles` 里）；
+> 第三条是 **service-only**（`Roles = ["service"]`，身份不可降级成任一人角色）——名单内容带公告时间与有效期
+> （PIT 敏感），它的唯一调用方是 core 的 `HTTPBlacklistReader`。
 > **监控三端点的检测器不搬出 core**：它们只读 `risk.risk_events` 做聚合与报表，`evaluate` **不运行检测器**
 > （ADR-0004）。
 > **未落地**：外部推送通道；`POST /events` **不写审计行**（`risk.audit_logs` 的 `action` 枚举只允许规则动作），但事件自身的调用方身份已落 `risk.risk_events.actor`（QT-80，2026-11-07）。
@@ -226,12 +229,13 @@ verified-by: 2026-12-01 `contracts v0.13.0` 对齐（§1.1 增 `parameter_bounds
 | POST | `/api/risk/events` | 回传裁决事件（异步批量，**非热路径**） | ✅ X3c（2026-10-24） |
 | POST | `/api/risk/breakers` | 下发熔断指令（幂等键） | ✅ X3d（2026-10-24） |
 
-> **服务间调用（2026-10-25，裁-17 + ADR-0006）**：`POST /api/risk/resolve` 与 `POST /api/risk/events`
-> 这两条是 **core 代机器发起**的链路，策略表对它们额外开 `service` 角色（与 `trader` / `admin` 并列）。
-> 其余端点（含 `GET /api/risk/audit`、`POST /api/risk/breakers`、`monitor/*`、`blacklist/*`、规则管理面）**不开** `service`：
+> **服务间调用（2026-10-25，裁-17 + ADR-0006；2026-12-16 修订）**：`POST /api/risk/resolve` 与 `POST /api/risk/events`
+> 是 **core 代机器发起**的人机共用链路，策略表对它们额外开 `service` 角色（与 `trader` / `admin` 并列）；
+> `POST /api/risk/blacklist/resolve` 是**只对 core 开放**的名单内容读取面（`Roles=["service"]`，见 §1「名单内容读取」）。
+> 其余端点（含 `GET /api/risk/audit`、`POST /api/risk/breakers`、`monitor/*`、黑名单复核 `blacklist/{symbol}/*`、规则管理面）**不开** `service`：
 > 审计、审批与黑名单复核是人负责的动作，机器凭证不代劳。新增档位**不放松**既有语义——`viewer` 调 `resolve` 仍 403。
-> 守卫：`TestPolicy_ServiceRoleScope` / `TestPolicy_ServiceRoleDeclaredExactlyTwice` /
-> `TestPolicy_ServiceRoleCoexistsWithHumanRoles`（`internal/httpapi/policy_test.go`）。
+> 守卫：`TestPolicy_ServiceRoleScope` / `TestPolicy_ServiceRoleDeclaredScope` /
+> `TestPolicy_ServiceRoleCoexistsWithHumanRoles` / `TestPolicy_BlacklistResolveIsServiceOnly`（`internal/httpapi/policy_test.go`）。
 
 ### 监控（聚合层）—— ✅ 已实现（2026-10-24，只读 `risk.risk_events`）
 
@@ -278,6 +282,34 @@ verified-by: 2026-12-01 `contracts v0.13.0` 对齐（§1.1 增 `parameter_bounds
 > 不在本组端点里的事：名单条目的产生（盘前扫描 / 事件源 → `BlacklistService.UpsertEntry`，`I-V31.P3`；
 > 入库时**公告时间必填且不得为未来**）、命中拦截（core `pkg/risk`，`I-V31.P4`）、
 > 回测 PIT（core `pkg/backtest`，`I-V31.P5`）。
+
+### 名单内容读取（服务间，只对 core）—— ✅ 已实现（2026-12-16）
+
+| 方法 | 路径 | 用途 | 角色 |
+|---|---|---|---|
+| POST | `/api/risk/blacklist/resolve` | 按 `list_version_hash` 取名单内容（内容寻址只读面，core 装配 PIT / 订单闸门用） | **service（唯一）** |
+
+> 请求 `{"list_id","list_version_hash"}`（严格 JSON，未知字段拒收）。两个字段都必须给：
+> `list_version_hash` 由 `contracts/risk.BlacklistList.Hash()` 派生，**不含 `list_id`**（同内容不同名单同 hash），
+> 只凭 hash 无法判定「哪份名单的内容」，也就无法拒掉「hash 与名单不匹配」。
+>
+> 响应 `200 {list_id, list_version_hash, entry_count, entries:[{symbol, reason, source, announce_time,
+> effective_from, expires_at, severity?, reviewer?, status}], resolved_at}`：
+> `entries` 与 `contracts/risk.BlacklistList` 的条目形状逐字段同源（服务端类型就是 contracts 的别名），
+> core 拿到后按 `BlacklistList.Hash()` 重新派生校验，**不需要第二套映射**；`resolved_at` 是本次解析的服务端时刻，
+> 调用方据此落 `as_of`。空名单是**合法内容**（空 `entries` + 其确定的 hash）⇒ `200 entry_count:0 entries:[]`，
+> **不是 404**（「无名单」与「找不到」必须可区分）。条目按 `symbol` 升序。
+>
+> 失败语义：
+> - `list_id` 缺失 / 空白、`list_version_hash` 不是 64 位小写 hex、未知字段 → `400 invalid_params`；
+> - 该名单当前内容派生出的 hash 与声称值不符（含「拿 A 名单的 hash 读 B 名单」）→ `404 blacklist_list_not_found`，
+>   **绝不返回空名单冒充「没有黑名单」**；
+> - 非 `service` 角色（viewer / trader / admin）→ `403 forbidden`；无凭证 → `401 unauthenticated`；
+>   第 2 态（无 JWT secret）→ `503 auth_unavailable`（POST 属写口径，fail-closed）；
+> - 存储内容编码不出来（坏数据）→ `500 internal`（**不**降级成 404：那是服务端事故）。
+>
+> 只读：不写库、不改条目、不新增写入口、不改表。core 侧客户端（`HTTPBlacklistReader`）对
+> 非 200 / 超时 / 解析失败 / hash 不符 / `list_id` 不符一律 fail-closed。
 
 > `GET /api/risk/rules` 的列表项：`{rule_id, revision, status, version_hash, scope, type, description?, active_revision?}`；
 > `status` 是 **head revision** 的状态（新建 draft 修订后 head 是 `draft`，即使上一条仍 `active`）；
@@ -440,7 +472,7 @@ verified-by: 2026-12-01 `contracts v0.13.0` 对齐（§1.1 增 `parameter_bounds
 | 情况 | 返回 | 调用方行为 |
 |---|---|---|
 | 无凭证 / token 过期 | 401 `unauthenticated` — **✅ 全部端点**（2026-10-25） | 不重试，补齐凭证 |
-| 角色不足（读需 viewer / 写需 trader / 审批需 admin；`resolve` / `events` 另开 service） | 403 `forbidden` — **✅ 全部端点**（2026-10-25） | 不重试 |
+| 角色不足（读需 viewer / 写需 trader / 审批需 admin；`resolve` / `events` 另开 service；`blacklist/resolve` **仅** service） | 403 `forbidden` — **✅ 全部端点**（2026-10-25） | 不重试 |
 | 鉴权闸未装配 | 503 `auth_unavailable` — ✅ 全部端点（**拒绝而非放行**） | 不重试；等待运维装配 Authorizer |
 | 未配置鉴权（第 2 态：无 secret 且未声明 `loopback-published`） | **写端点** 503 `auth_unavailable` — ✅ 全部写口径；读端点保持 2xx | 配 `JWT_SECRET`，或让 risk 显式声明 `AUTH_INSECURE_EXPOSURE=loopback-published` |
 | 监控读取端口未装配 | 503 `dependency_unavailable` — ✅ | 不重试；服务端装配问题 |
@@ -459,6 +491,7 @@ verified-by: 2026-12-01 `contracts v0.13.0` 对齐（§1.1 增 `parameter_bounds
 | revision 不存在 | 404 `revision_not_found` | 不重试 |
 | 无 approved 版本 | 404 `no_approved_rules` — ✅ | run 前拒绝启动 |
 | 规则 hash 不存在 | 404 `snapshot_not_found` — ✅ | 拒绝（不回退 latest） |
+| 名单内容与声称的 `list_version_hash` 不符（含跨名单 hash） | 404 `blacklist_list_not_found` — ✅ | 拒绝（**不得**当「无名单」放行；core fail-closed） |
 | 熔断指令重复（同键同载荷） | 200 + `already_applied` — ✅ X3d | 视为成功（幂等） |
 | 事件批量部分失败 | 207 + `partial_failure` + 失败明细 — ✅ X3c | 重试失败项，不重发全量 |
 | 其它 | 500 `internal`（**不吐内部原文**） | 服务端问题 |
@@ -475,9 +508,10 @@ verified-by: 2026-12-01 `contracts v0.13.0` 对齐（§1.1 增 `parameter_bounds
 > （body 里带 `actor` 会被严格解码拒收），由鉴权上下文填 `username`（缺失退 `subject`）。
 > 显式关闭鉴权（无 secret + 回环）时记常量 `open-access`；审计 actor **永不为空串**。
 > 角色矩阵：读 viewer、写 trader、规则发布 / 审批 admin（`internal/httpapi/policy.go`）；
-> `POST /api/risk/resolve` 与 `POST /api/risk/events` 另开 `service`（服务间角色，ADR-0006）。
+> `POST /api/risk/resolve` 与 `POST /api/risk/events` 另开 `service`（人机共用，ADR-0006）；
+> `POST /api/risk/blacklist/resolve` **只开** `service`（服务间只读面，不并列人角色）。
 > 策略表与路由表由 `TestRouteTableEqualsPolicyTable` 双向对拍；`service` 的作用域由
-> `TestPolicy_ServiceRoleScope` / `TestPolicy_ServiceRoleDeclaredExactlyTwice` 双向对拍。
+> `TestPolicy_ServiceRoleScope` / `TestPolicy_ServiceRoleDeclaredScope` 双向对拍。
 
 **fail-closed**：拿不到规则快照 = 不许开跑，不允许"先用默认限额"；没有凭证 / 角色不足 = 不服务，**不静默降级到匿名或 loopback 放行**（loopback-only insecure 仅限显式本地开发配置）。
 监控三端点在本切片就把这条钉死：`Authorizer` 未装配时返回 `503 auth_unavailable`，**不注册任何"匿名可读"后门**；

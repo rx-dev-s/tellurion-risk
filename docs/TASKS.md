@@ -1,8 +1,9 @@
 ﻿---
 status: active
-last-verified: 2026-12-15
-verified-by: 2026-12-15 §3.1 挂起表三行现状回写（`E-V31-2` / `E-V31-3` / `E-V32-3`：重开条件「core 立单」已由 `CORE-V2-W2-GOVERNANCE-OVERNIGHT-CORE`（2026-12-15，🔶）满足，但生产装配未完成 ⇒ 保持挂起 🔶、不标 ✅）；此前：2026-12-15 `RISK-V3-M1-RISK-EVENTS-DECISION-ID` 立单（只登记 `risk.risk_events` 的 `decision_id` / `gate` 写入面：三问 / 当前证据 / 暂不加列 / 重开条件；零代码零 DDL；M1 审计闭环已钉在 `quant.decision_ledger` + `RebalanceDecision.rejected[]`）。此前：2026-12-01 `E-V35-3` core 接线落地并真跑对拍（回测侧 + `trading.LiveEngine` 路径，观察点 + 写死期望 + 五刀破坏验证；证据 `tellurion:reports/v2/E-V35-3/`），`RISK-V35-COOLDOWN-UNWIRED` 缺口缩小但未收口（`LiveEngine` 仍无生产构造点）；`RISK-V36-SINGLE-EQUITY-GUARD` 销单（core `c63c7ed` 已落 `TestSingleEquitySource`）；此前：2026-12-01 `RISK-V35-COOLDOWN-UNWIRED`（P0 缺陷登记：`NewFirewall`/`NewCooldownState`/`NewTurnoverBudget` 无生产构造点）与 `RISK-V36-SINGLE-EQUITY-GUARD`（跨仓依赖，文稿 `docs/requests/`）立单；同批落 `I-V35.P6` risk 侧审计腿（`internal/event` 增 `cooldown_freeze`/`cooldown_release`/`turnover_budget` 受校验载荷 + `TestCooldownAudit`，破坏验证=摘掉校验 ⇒ 红）；此前：2026-12-01 `RISK-V2-W2-BLACKLIST-REVIEW` 收口（risk 侧名单复核面：条目入库 + 申诉/审批/移除/历史 + `E-V31-4` 证据，`eee0e2f`，六字段见「## 二」；同批 core 三条腿挂起见「## 三 §3.1」）；此前：2026-12-01 `RISK-V2-W1-RULE-CONTRACT-EXT` 收口（risk 侧两族可选规则 `governance_blacklist` / `overnight_budget` + `E-V31-1`/`E-V32-1` 证据，`27fbc02`，六字段见「## 二」）；此前：2026-11-30 `RISK-EVENTS-COVERAGE` 重开条件复核（不成立：`tellurion:config/analysis-service.yaml:213` 仍 `events_enabled: false`，仓内无任何部署默认开的覆盖）；此前：2026-11-13 `RISK-CI-GATES` 施工收口（CI 起 `postgres:16` + 迁移步 + 覆盖率门 69，实测 total 74.6%；见 `completed-2026-11-13`）；此前：2026-11-13 五角审查档 4 立单（只立单不施工）——新立 `RISK-CI-GATES`；此前：2026-11-12 挂起任务处置批次（主任指令）——`RISK-RULE-SEED` ✅ 完成（启动时 seed 4 条出厂 `global` 规则；幂等 / 不覆盖人工改动 / 删除单条重启补回；空库真 PG + 真二进制 resolve 复现 `84a95d7d…`，见归档 §五）、`RISK-CREDENTIAL-PATH` ✅ 收口（与 core 侧同一证据批次，200/401/403，证据落 core 归档 `a916a51`）；`RISK-EVENTS-COVERAGE` 维持 ⏸（events_enabled 出厂 false）。此前： 2026-11-12 `X-DEP-BUMP-CONSUMERS` 回补 `govulncheck` 门（首轮 `c19634a` 只升 pin 未加门；本次补 CI 步并真做降版破坏验证，归档条目状态由「部分完成」改回 ✅）；W7 四单收口（`RISK-GRACEFUL-SHUTDOWN` / `RISK-PGDOWN-503` / `RISK-TEST-DSN-UNIFY` / `RISK-GOMOD-DIRECT`：代码 + 文档 + 破坏验证 + 真栈演练，原文与施工记录移入 archive）——此前 2026-11-11 全面审查 W7 台账立单（A5 授权）——新立 4 条六字段单（`RISK-GRACEFUL-SHUTDOWN` / `RISK-PGDOWN-503` / `RISK-TEST-DSN-UNIFY` / `RISK-GOMOD-DIRECT`），证据坐标引 ODR-069 / ODR-072（`tellurion-docs:docs/archive/odr/`）；本轮只立单不修复。此前 2026-11-11 新增 `RISK-CONTRACTS-SNAPSHOT-MIGRATION`（跨仓 ADR-040：`contracts/risk` 为形状唯一真相，本仓改别名引用，`Bundle`/`ParseBundle` 留本仓）；`QT-42` ✅ 订正（2026-11-10：正文「收口记录」早已判 ✅，标题漏改；四条未落项均在 ⑥ 边界外且由 CT-03 / SVC-CORE-RISK-RETIRE / 数值口径裁决 / `risk.limits` 遗留空表裁决关闭，本仓零代码改动）；`SVC-RISK-G3` 收口（2026-11-10：core `risk_manager.*` 读点 14→0、core 新增新旧限额逐字段对拍测试、真 PG + 真 risk 进程的告警回传跑出 `risk.risk_events` 真实行与 `monitor/alerts count:1`、停服后 outbox `failed/attempts=3` 不静默丢；本仓零代码改动）；`SVC-RISK-G4` 收口（2026-11-10：core 侧停服前后各一次真退出码，补齐 ⑤③）；`QT-74` 收口（2026-11-10：迁 contracts 由 CT-03、core 消费由 SVC-CORE-RISK-RETIRE 关掉，数值口径 1:1 零换算，`risk.limits` 遗留空表）；`SVC-RISK-G1` 收口（2026-11-10：Docker 引擎 29.8.0 起来后 `docker compose up --wait` EXIT=0、pg/risk 双 healthy，`/healthz` 200、`/readyz` 200，PG 停→503、恢复→200，翻 ✅）；QT-42 补丁 —— PG Store 审批跃迁修复（`updateRule` 先覆盖后插入）+ 首条真 PG 回归腿 `internal/pgstore/approve_pg_test.go`（2026-11-07，破坏验证真做真还原）；QT-80 施工 —— risk_events.actor 留痕（claims 取值 + 两条用例 + 破坏验证 + 真 PG 两条集成腿，2026-11-07 补齐后 ✅）；SVC-RISK-G4 施工（2026-11-07）—— 失败语义五类 / 超时重试口径 / monitor `configured` 判别位 / runbook / 本仓侧停服演练；此前 SVC-RISK-G0 完成（Dockerfile + deploy/compose + 默认 8089 与 TCP 探针）；**2026-11-10**：本机 PostgreSQL 16.15 @ `127.0.0.1:5432` 上补齐真 PG 腿（`internal/pgstore` 全量用例全 PASS、`go test ./...` 6 包 ok、runbook 的 psql 审计/熔断/表存在三条腿）；Docker/compose 腿随后（同日）补跑通过，见 `SVC-RISK-G1`
+last-verified: 2026-12-16
+verified-by: 2026-12-16 `RISK-V2-W2-BLACKLIST-READ` 收口（新增 `POST /api/risk/blacklist/resolve` service-only 只读端点，按内容哈希返回名单；`E-V31-2` / `E-V31-3` 的 risk 侧读面就绪，core 侧装配另单、状态保持 🔶）。此前：2026-12-15 §3.1 挂起表三行现状回写（`E-V31-2` / `E-V31-3` / `E-V32-3`：重开条件「core 立单」已由 `CORE-V2-W2-GOVERNANCE-OVERNIGHT-CORE`（2026-12-15，🔶）满足，但生产装配未完成 ⇒ 保持挂起 🔶、不标 ✅）；此前：2026-12-15 `RISK-V3-M1-RISK-EVENTS-DECISION-ID` 立单（只登记 `risk.risk_events` 的 `decision_id` / `gate` 写入面：三问 / 当前证据 / 暂不加列 / 重开条件；零代码零 DDL；M1 审计闭环已钉在 `quant.decision_ledger` + `RebalanceDecision.rejected[]`）。此前：2026-12-01 `E-V35-3` core 接线落地并真跑对拍（回测侧 + `trading.LiveEngine` 路径，观察点 + 写死期望 + 五刀破坏验证；证据 `tellurion:reports/v2/E-V35-3/`），`RISK-V35-COOLDOWN-UNWIRED` 缺口缩小但未收口（`LiveEngine` 仍无生产构造点）；`RISK-V36-SINGLE-EQUITY-GUARD` 销单（core `c63c7ed` 已落 `TestSingleEquitySource`）；此前：2026-12-01 `RISK-V35-COOLDOWN-UNWIRED`（P0 缺陷登记：`NewFirewall`/`NewCooldownState`/`NewTurnoverBudget` 无生产构造点）与 `RISK-V36-SINGLE-EQUITY-GUARD`（跨仓依赖，文稿 `docs/requests/`）立单；同批落 `I-V35.P6` risk 侧审计腿（`internal/event` 增 `cooldown_freeze`/`cooldown_release`/`turnover_budget` 受校验载荷 + `TestCooldownAudit`，破坏验证=摘掉校验 ⇒ 红）；此前：2026-12-01 `RISK-V2-W2-BLACKLIST-REVIEW` 收口（risk 侧名单复核面：条目入库 + 申诉/审批/移除/历史 + `E-V31-4` 证据，`eee0e2f`，六字段见「## 二」；同批 core 三条腿挂起见「## 三 §3.1」）；此前：2026-12-01 `RISK-V2-W1-RULE-CONTRACT-EXT` 收口（risk 侧两族可选规则 `governance_blacklist` / `overnight_budget` + `E-V31-1`/`E-V32-1` 证据，`27fbc02`，六字段见「## 二」）；此前：2026-11-30 `RISK-EVENTS-COVERAGE` 重开条件复核（不成立：`tellurion:config/analysis-service.yaml:213` 仍 `events_enabled: false`，仓内无任何部署默认开的覆盖）；此前：2026-11-13 `RISK-CI-GATES` 施工收口（CI 起 `postgres:16` + 迁移步 + 覆盖率门 69，实测 total 74.6%；见 `completed-2026-11-13`）；此前：2026-11-13 五角审查档 4 立单（只立单不施工）——新立 `RISK-CI-GATES`；此前：2026-11-12 挂起任务处置批次（主任指令）——`RISK-RULE-SEED` ✅ 完成（启动时 seed 4 条出厂 `global` 规则；幂等 / 不覆盖人工改动 / 删除单条重启补回；空库真 PG + 真二进制 resolve 复现 `84a95d7d…`，见归档 §五）、`RISK-CREDENTIAL-PATH` ✅ 收口（与 core 侧同一证据批次，200/401/403，证据落 core 归档 `a916a51`）；`RISK-EVENTS-COVERAGE` 维持 ⏸（events_enabled 出厂 false）。此前： 2026-11-12 `X-DEP-BUMP-CONSUMERS` 回补 `govulncheck` 门（首轮 `c19634a` 只升 pin 未加门；本次补 CI 步并真做降版破坏验证，归档条目状态由「部分完成」改回 ✅）；W7 四单收口（`RISK-GRACEFUL-SHUTDOWN` / `RISK-PGDOWN-503` / `RISK-TEST-DSN-UNIFY` / `RISK-GOMOD-DIRECT`：代码 + 文档 + 破坏验证 + 真栈演练，原文与施工记录移入 archive）——此前 2026-11-11 全面审查 W7 台账立单（A5 授权）——新立 4 条六字段单（`RISK-GRACEFUL-SHUTDOWN` / `RISK-PGDOWN-503` / `RISK-TEST-DSN-UNIFY` / `RISK-GOMOD-DIRECT`），证据坐标引 ODR-069 / ODR-072（`tellurion-docs:docs/archive/odr/`）；本轮只立单不修复。此前 2026-11-11 新增 `RISK-CONTRACTS-SNAPSHOT-MIGRATION`（跨仓 ADR-040：`contracts/risk` 为形状唯一真相，本仓改别名引用，`Bundle`/`ParseBundle` 留本仓）；`QT-42` ✅ 订正（2026-11-10：正文「收口记录」早已判 ✅，标题漏改；四条未落项均在 ⑥ 边界外且由 CT-03 / SVC-CORE-RISK-RETIRE / 数值口径裁决 / `risk.limits` 遗留空表裁决关闭，本仓零代码改动）；`SVC-RISK-G3` 收口（2026-11-10：core `risk_manager.*` 读点 14→0、core 新增新旧限额逐字段对拍测试、真 PG + 真 risk 进程的告警回传跑出 `risk.risk_events` 真实行与 `monitor/alerts count:1`、停服后 outbox `failed/attempts=3` 不静默丢；本仓零代码改动）；`SVC-RISK-G4` 收口（2026-11-10：core 侧停服前后各一次真退出码，补齐 ⑤③）；`QT-74` 收口（2026-11-10：迁 contracts 由 CT-03、core 消费由 SVC-CORE-RISK-RETIRE 关掉，数值口径 1:1 零换算，`risk.limits` 遗留空表）；`SVC-RISK-G1` 收口（2026-11-10：Docker 引擎 29.8.0 起来后 `docker compose up --wait` EXIT=0、pg/risk 双 healthy，`/healthz` 200、`/readyz` 200，PG 停→503、恢复→200，翻 ✅）；QT-42 补丁 —— PG Store 审批跃迁修复（`updateRule` 先覆盖后插入）+ 首条真 PG 回归腿 `internal/pgstore/approve_pg_test.go`（2026-11-07，破坏验证真做真还原）；QT-80 施工 —— risk_events.actor 留痕（claims 取值 + 两条用例 + 破坏验证 + 真 PG 两条集成腿，2026-11-07 补齐后 ✅）；SVC-RISK-G4 施工（2026-11-07）—— 失败语义五类 / 超时重试口径 / monitor `configured` 判别位 / runbook / 本仓侧停服演练；此前 SVC-RISK-G0 完成（Dockerfile + deploy/compose + 默认 8089 与 TCP 探针）；**2026-11-10**：本机 PostgreSQL 16.15 @ `127.0.0.1:5432` 上补齐真 PG 腿（`internal/pgstore` 全量用例全 PASS、`go test ./...` 6 包 ok、runbook 的 psql 审计/熔断/表存在三条腿）；Docker/compose 腿随后（同日）补跑通过，见 `SVC-RISK-G1`
 completed-2026-12-01: `RISK-V36-SINGLE-EQUITY-GUARD` ✅（core `c63c7ed`：`TestSingleEquitySource` 17 个生产文件 / 白名单 9 条 / 产出类与反向依赖恒红，同批修 `TestV2Evidence` R-F 误报；本仓只留结论，见「## 一」原节）
+completed-2026-12-16: `RISK-V2-W2-BLACKLIST-READ` ✅（`POST /api/risk/blacklist/resolve` service-only 名单内容读取；六字段见「## 二」；`E-V31-2` / `E-V31-3` 的 risk 侧读面就绪，core 装配另单）
 completed-2026-12-01: `RISK-V2-W2-BLACKLIST-REVIEW` ✅（`eee0e2f`；V-31.P6 复核面：名单条目入库 + 申诉/审批/移除/历史 + 两表落库 + `E-V31-4` 证据，六字段原文见「## 二、v2.0 W1/W2 已收口」；同批三条 core 腿挂起，见「## 三」§3.1）
 completed-2026-12-01: `RISK-V2-W1-RULE-CONTRACT-EXT` ✅（`27fbc02`；risk 侧两族可选规则解析 + 参数词典 + `E-V31-1`/`E-V32-1` 证据，六字段原文见「## 二、v2.0 W1/W2 已收口」；三条未覆盖重开条件随条目登记）
 completed-2026-11-13: `RISK-CI-GATES` ✅（提交见 `git log --grep RISK-CI-GATES`；实测库侧 4 条 SKIP→PASS、覆盖率 74.6% → 门 69%），原文与施工记录在 `docs/archive/tasks-archive-2026-11.md`
@@ -195,6 +196,45 @@ completed-2026-11-11: `RISK-CONTRACTS-SNAPSHOT-MIGRATION` ✅（快照形状 / �
   2. **订单闸门 / PIT / 缺数据降级三条腿**：归 core，本仓不改；重开条件见 §3.1。
   3. **第 3 态四眼取舍**：`AUTH_INSECURE_EXPOSURE=loopback-published` 下所有调用方 actor 恒为 `open-access`，四眼原则会让审批恒 409（复核不可用）。这是「显式开放鉴权」的已知代价，不是缺陷；要复核就必须配 `JWT_SECRET`。重开 = 若主任要求第 3 态也能复核，须先裁决四眼豁免的口径（本仓不自行放宽）。**真鉴权下的四眼行为未验证** —— 必测项已立为 §3.2（与 core「配 `JWT_SECRET` 后全闸复验」单联动），建成验过前复核面在第 1 态不得声称通过。
 
+### RISK-V2-W2-BLACKLIST-READ · 按内容哈希读取名单的服务间只读端点（service-only）[P0] ✅ 2026-12-16
+
+> 来源：core 台账 `CORE-V2-W2-GOVERNANCE-OVERNIGHT-CORE`（2026-12-15，🔶）的最后一个装配阻塞——
+> core `pkg/risk/governance.go` 的 `ResolveGovernanceSource` 有 `BlacklistReader` 接口，但本仓没有
+> 「按 `list_version_hash` 取名单内容」的服务端端点，`E-V31-2` / `E-V31-3` 只能停在 `not_configured`。
+> 裁决：ADR-0006 2026-12-16 修订段（新增第三条 service-only 链路）；契约不新增（复用 `contracts/risk.BlacklistList`）。
+
+- **① 目标**：本仓提供 `POST /api/risk/blacklist/resolve`：按 `{list_id, list_version_hash}` 返回该名单条目、
+  `resolved_at` 与元数据；hash 与内容不符（含跨名单 hash）返回 404；非 service 角色 403；空名单是合法内容（200 + `[]`）。
+- **② 上下文**：名单领域已有 `ListBlacklistEntries(ctx, listID)`（按 symbol 升序）与
+  `ListVersion` / `VerifyListVersion`（`internal/rule/blacklist_review.go`），hash 编码委托
+  `contracts/risk.BlacklistList.Hash()`；`Hash()` **不含 list_id**（同内容不同名单同 hash）⇒ 端点必须同时收 `list_id`
+  才能判「hash 与名单不匹配」。鉴权第 2 态（无 secret）按 HTTP 方法判定写口径（`internal/httpapi/auth.go` 的
+  `isWriteRequest`），GET 会自动公开 ⇒ 必须用 POST 才能 fail-closed。
+- **③ 要求**（逐条落地）：① `internal/rule/errors.go` 增 `ErrBlacklistListNotFound`；② `BlacklistService.ResolveList(ctx, listID, claimed)`：
+  `list_id` 空 → `ErrInvalidParams`；`claimed` 必须 `^[0-9a-f]{64}$`；读条目 → 派生 hash → 不等即 `ErrBlacklistListNotFound`；
+  内容编码失败包成普通错误（→500）；返回 `BlacklistList` + `s.now().UTC()`；③ `internal/httpapi/blacklist.go` 增 handler
+  与局部 DTO（`{list_id, list_version_hash, entry_count, entries, resolved_at}`，entries nil→`[]`，**不改 contracts**）；
+  ④ `api.go` routes() 在 `s.blacklist != nil` 块注册 `POST /api/risk/blacklist/resolve`，`classify` 增
+  `ErrBlacklistListNotFound → 404 blacklist_list_not_found`；⑤ `policy.go` 增 `Roles: ["service"]`（service-only，不并列人角色）。
+- **④ 约束与非目标**：只读、不写库、不改表、不新增写入口；不开 GET、不开给 viewer / trader / admin；
+  不做「按 symbol 查全量名单」的通用读面；不改 contracts；不改 core（客户端与接线在 `tellurion` 同批另一单）。
+- **⑤ 验收（实测）**：
+  - `go test ./internal/rule -run 'TestResolveList_' -count=1 -v` → exit 0（正确 hash 返回内容 + 服务时钟；未知 hash 与
+    跨名单 hash 均 `ErrBlacklistListNotFound`；空名单可寻址；空 `list_id` / 非 64 位小写 hex 一律 `ErrInvalidParams`）；
+  - `go test ./internal/httpapi -run 'TestBlacklistResolve_' -count=1 -v` → exit 0（200 内容与 `resolved_at`、
+    `entries:[]` 编码、404 且不携带内容、400 六类（缺 / 空白 list_id、缺 hash、短 hash、大写 hash、未知字段、非对象）、
+    viewer 403 / 无凭证 401、第 2 态无 secret 503）；
+  - `go test ./internal/httpapi -run 'TestPolicy_|TestRouteTableEqualsPolicyTable|TestAuth_' -count=1` → exit 0
+    （service 三条声明、service-only 恰好只有 service、路由表 ≡ 策略表、第 2 态写口径含本端点）；
+  - `go build ./...` / `go vet ./...` / `gofmt -l .`（无输出）/ `go test ./... -count=1` 全绿。
+- **⑥ 边界**：`internal/rule/{errors.go,blacklist_review.go,blacklist_test.go}`、
+  `internal/httpapi/{api.go,policy.go,blacklist.go,blacklist_resolve_test.go,policy_test.go,auth_test.go}`、
+  `docs/{api-schema.md,ARCHITECTURE.md,TASKS.md}`、`docs/adr/0006-*.md`（追加修订段）、`AGENTS.md`；
+  core 侧 `HTTPBlacklistReader` 与四处接线点归 `tellurion` 仓同批单。
+- **重开条件**：若 core 需要「按 list_id 读当前版本（不要 hash）」或「按 symbol 查名单归属」，须另立单并先改 ADR-0006
+  （当前刻意不提供这两个面）；若第 1 态下 service token 的 subject 形状仍被 kit 判 401（`docs/TASKS.md` QT-42 跨仓缺口），
+  本端点的生产可达性随该缺口一起等 kit 放宽，本仓不改机制。
+
 ## 三、跨仓指针（不在本仓，勿双写）
 
 | 事项 | 去哪 |
@@ -210,11 +250,16 @@ completed-2026-11-11: `RISK-CONTRACTS-SNAPSHOT-MIGRATION` ✅（快照形状 / �
 
 | E-ID | 设计点 | 归属仓 / 落点 | 设计判据（建成后照此验） | 现状 | 重开条件 |
 |---|---|---|---|---|---|
-| `E-V31-2` | `I-V31.P4` 订单闸门 | `tellurion:pkg/risk/checkorder.go` | 命中黑名单的**买单被拒**；名单缺失或 `list_version_hash` 不符 → fail-closed | 🔶 core 已立单（`CORE-V2-W2-GOVERNANCE-OVERNIGHT-CORE`，2026-12-15），装配未完成（`BlacklistReader` 无生产实现，构造期 fail-closed） | core 立单实现 `I-V31.P4` 并加 `go test ./pkg/risk -run TestBlacklistGate -v`；本仓侧已就绪（快照名单按 `list_version_hash` 提供、`ActiveAt` PIT 判定） |
-| `E-V31-3` | `I-V31.P5` 回测 PIT | `tellurion:pkg/backtest` | **按公告时间生效**：事后名单回灌历史 → 测试红 | 🔶 core 已立单（同上），装配未完成（`SetBlacklistPIT` 无生产调用点） | core 立单实现 `I-V31.P5` 并加 `go test ./pkg/backtest -run TestBlacklistPIT -v`；本仓 `BlacklistEntry.ActiveAt` 已按 `[effective_from, expires_at)` 判定，core 不得改用「抓取/入库时间」 |
+| `E-V31-2` | `I-V31.P4` 订单闸门 | `tellurion:pkg/risk/checkorder.go` | 命中黑名单的**买单被拒**；名单缺失或 `list_version_hash` 不符 → fail-closed | 🔶 core 已立单（`CORE-V2-W2-GOVERNANCE-OVERNIGHT-CORE`，2026-12-15），装配未完成（`BlacklistReader` 无生产实现，构造期 fail-closed）。**risk 侧读面已就绪（2026-12-16）**：`POST /api/risk/blacklist/resolve`（service-only）按内容哈希返回名单 | core 用该端点实现 `HTTPBlacklistReader` 并接进 `ResolveGovernanceSource`，加 `go test ./pkg/risk -run TestBlacklistGate -v` |
+| `E-V31-3` | `I-V31.P5` 回测 PIT | `tellurion:pkg/backtest` | **按公告时间生效**：事后名单回灌历史 → 测试红 | 🔶 core 已立单（同上），装配未完成（`SetBlacklistPIT` 无生产调用点）。**risk 侧读面已就绪（同上）**：`resolved_at` + 条目 `announce_time` / 有效期原样返回，PIT 判定在 core | core 立单实现 `I-V31.P5` 并加 `go test ./pkg/backtest -run TestBlacklistPIT -v`；本仓 `BlacklistEntry.ActiveAt` 已按 `[effective_from, expires_at)` 判定，core 不得改用「抓取/入库时间」 |
 | `E-V32-3` | `I-V32.P5` 缺数据降级 | `tellurion:pkg/risk` | 盘前作业缺数据 → 执行 `conservative_default` **降仓而非放行**，且降级原因可审计 | 🔶 core 已立单（同上），装配未完成（core 无盘前作业挂点，`ApplyOvernightDegrade` 零生产调用方） | core 立单实现 `I-V32.P5` 并加 `go test ./pkg/risk -run TestOvernightDegrade -v`；本仓 `ConservativeCapMultiplier`（缺数据 → `halt` → 乘数 0）已提供降级参数，结构性不可表达「缺数据即放行」 |
 
 > **2026-12-15 现状回写（不关闭）**：重开条件「core 立单」已成立 —— core 台账 `CORE-V2-W2-GOVERNANCE-OVERNIGHT-CORE`（2026-12-15，🔶）已立：三条的裁决面与单测已在 core `main`（`pkg/risk/blacklist.go` / `checkorder.go` / `overnight.go`、`pkg/backtest/blacklist_pit.go`），缺的是**生产装配**（`WithBlacklistReader` / `SetBlacklistPIT` / `ApplyOvernightDegrade` 零生产调用点；`E-V32-3` 另缺 orchestration 盘前作业挂点）。core 自述 `E-V31-2` / `E-V31-3` / `E-V32-3` 装配面均为 `not_evaluated`。三条保持挂起（🔶），不得标 ✅。
+
+> **2026-12-16 进展（risk 侧阻塞已解，仍不关闭）**：本仓已交付 `POST /api/risk/blacklist/resolve`
+> （service-only、内容寻址只读面，见 `RISK-V2-W2-BLACKLIST-READ`），`E-V31-2` / `E-V31-3` 不再缺「按 hash 取名单」
+> 的服务端；剩下的就是 core 的 `HTTPBlacklistReader` + `ResolveGovernanceSource` 接线，以及 `E-V32-3` 的
+> orchestration 盘前作业挂点（**不在本单**）。三条仍保持 🔶，任一都不得在本仓声称通过。
 
 > risk 侧已交付且**不重复施工**的相关内容：名单真相与审批面（`RISK-V2-W2-BLACKLIST-REVIEW`，`eee0e2f`）、
 > 两族规则参数与「未校准拒绝启用」闸门（`RISK-V2-W1-RULE-CONTRACT-EXT`，`27fbc02`）。

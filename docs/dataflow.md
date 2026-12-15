@@ -186,7 +186,7 @@ run 后逐笔裁决事件回传、`POST /events` 的审计留痕（`risk_events.
 13. `evaluate` 不运行检测器、不写库：`detection:"outside_process"`，调用前后事件行数不变。✅ `TestEvaluate_ReportsWithoutWritingOrDetecting` / `TestMonitor_AlertsAndEvaluate`
 14. 所有端点未装配鉴权闸时拒绝服务（503），角色不足 403；审计 actor 非空。✅ `TestMonitor_NoAuthorizerFailsClosed` / `TestAuth_ThreeStatesAndActor` / `TestRouteTableEqualsPolicyTable`
 15. 路由表 ≡ 策略表（每个注册路由都有且仅有一个策略条目）。✅ `TestRouteTableEqualsPolicyTable`
-16. `service` 角色只声明在 `POST /api/risk/resolve` 与 `POST /api/risk/events` 两条端点上，且与 `trader` / `admin` **同在一条 `Roles`** 里（any-of 且 kit 不排序 ⇒ 不能互相顶替）；`GET /api/risk/audit` 与规则管理面用 `service` 一律 403；新增档位不放松既有语义（`viewer` 调 `resolve` 仍 403）。✅ `TestPolicy_ServiceRoleScope` / `TestPolicy_ServiceRoleDeclaredExactlyTwice` / `TestPolicy_ServiceRoleCoexistsWithHumanRoles`（ADR-0006）
+16. `service` 角色只声明在 `POST /api/risk/resolve` 与 `POST /api/risk/events`（人机共用，与 `trader` / `admin` **同在一条 `Roles`** 里；any-of 且 kit 不排序 ⇒ 不能互相顶替）以及 `POST /api/risk/blacklist/resolve`（**service-only**，`Roles=["service"]`，名单内容 PIT 敏感）三条端点上；`GET /api/risk/audit`、规则管理面与黑名单复核面用 `service` 一律 403；新增档位不放松既有语义（`viewer` 调 `resolve` 仍 403）。✅ `TestPolicy_ServiceRoleScope` / `TestPolicy_ServiceRoleDeclaredScope` / `TestPolicy_ServiceRoleCoexistsWithHumanRoles` / `TestPolicy_BlacklistResolveIsServiceOnly`（ADR-0006）
 17. `params` 的键集合与单位由参数字典唯一裁定：写侧未知键 / 缺必填 / 越域即拒（不落库、不推进 head）；读侧只拒未知键、**不**重校取值域（历史快照仍可读，不变量 8 不被牵连）。✅ `TestParamsDictionary_IsPinned` / `TestValidate_RejectsParamsOutsideDictionary` / `TestParseBundle_RejectsUnknownParamKey` / `TestParseBundle_DoesNotRecheckValueDomain`
 18. 监控空集可判别：响应必带 `configured`；未接入（false）与已接入但没触发（true + 空）取值不同；读失败不得落成空集。✅ `TestMonitor_EmptySetIsDiscriminable` / `TestMonitor_PGUnreachableIsNotEmptySet`（G4）
 
