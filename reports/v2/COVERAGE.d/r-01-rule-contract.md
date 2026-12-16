@@ -8,9 +8,10 @@
 
 - `E-V32-1` 阈值校准（`I-V32.P2`；设计 §3 类别 **R**，判据「未校准启用」）：产物已交付 —— `thresholds.md`
   （阈值表 + 校准状态 + 启用闸门判定）与非空 `mutation.log`（四要素齐备，含改坏即红/逐字节还原）。
-  准确口径是**产物已覆盖、校准状态为「未校准」**：`calibratedOvernightThresholdSets` 今天为空，
-  任何阈值集启用都会被 `ValidateForActivation` 拒绝，这是设计要求的预期行为（校准证据属 `I-V32.P6`，W2），
-  不是交付缺口。未覆盖腿与重开条件写在 `thresholds.md` §5（校准本身 / 阈值落库待 W2 改 DDL）。
+  2026-12-16 更新：`calibratedOvernightThresholdSets` 已登记首版 **policy-anchored** 阈值集
+  `ts-2026-12-policy-v1`（`0.5 / 1.0`），并新增显式配置 `RISK_OVERNIGHT_BUDGET_*`（默认关闭）+
+  装配期校验/seed。未登记版本与「登记版本 + 不同数值」仍被 `ValidateForActivation` 拒绝；
+  **实证校准（历史分位 + 样本外）仍未做**，属 `I-V32.P6`/W2，写在 `thresholds.md` §1.1/§5。
 
 ## [T] 存量证据目录
 

@@ -113,6 +113,46 @@ SELECT DISTINCT rule_id
 - 参数是工程默认值（2026-11-12 从部署库 1:1 捕获），**不是投资建议**；改参数走正常
   `PUT /api/risk/rules/{id}` + `POST .../approve`，不要改代码里的 seed 常量（改常量 = 改历史 hash 基线）。
 
+### 1.6 隔夜预算阈值族（默认关闭，V-32 / E-V32-3）
+
+**默认**：不设任何 `RISK_OVERNIGHT_BUDGET_*` ⇒ 不 seed `overnight_budget` 规则，快照仍是出厂四类，
+core 的 `POST /api/risk/overnight_degrade` 继续得到「未配置」（`409 overnight_not_configured` 的前提）。
+这是**设定**，不是故障；不要用「随便填一组阈值」让它变 200。
+
+**谁在什么条件下开启**：只有当 core 侧 `governance.overnight_degrade.enabled` 已打开、且策略/资产负责人
+确认接受当前 policy-anchored 阈值（首版 `ts-2026-12-policy-v1`，非实证校准）时，才由部署 / 运维在
+环境变量里显式启用。本仓不默认开、不推断、不因为「core 来问了」就自动配一组值。
+
+**启用**（阈值集与登记表逐字段一致，当前只有首版 policy-anchored `ts-2026-12-policy-v1`）：
+
+```bash
+export RISK_OVERNIGHT_BUDGET_ENABLED=true
+export RISK_OVERNIGHT_BUDGET_THRESHOLD_SET_VERSION='ts-2026-12-policy-v1'
+export RISK_OVERNIGHT_BUDGET_EXPOSURE_CAP_MULTIPLIER='0.5'   # (0,1]，登记值 0.5
+export RISK_OVERNIGHT_BUDGET_LEVERAGE_CAP='1.0'              # (0,1.0]，登记值 1.0
+export RISK_OVERNIGHT_BUDGET_CONSERVATIVE_DEFAULT='halt'     # 缺省 halt；要降仓填 degrade
+./riskservice -addr 127.0.0.1:8089
+# 启动日志应出现：overnight budget ENABLED (threshold_set=ts-2026-12-policy-v1 ...)
+# 且 factory seed 之后多一条：global-overnight-budget-v1（created 或 skipped）
+```
+
+```bash
+# 验证族已进快照（service / admin token 调 resolve）：
+curl -sS -X POST http://127.0.0.1:8089/api/risk/resolve \
+  -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
+  -d '{"ruleset":"latest"}' | jq '.snapshot.rules[] | select(.type=="overnight_budget")'
+```
+
+- **装配期拒绝启动**（`log.Fatalf`，非零退出）：启用却缺字段、数值为负 / 越界、`leverage_cap > 1.0`、
+  未登记版本、与登记值不符、`degrade` 但乘数 = 1、未启用却配了阈值集、配置与库内生效规则不一致、
+  同名规则只有 draft。任何一条都**不回退默认值**。
+- **改阈值**：不能原地改同一个 `threshold_set_version`；必须新增版本 + 校准登记（`internal/rule/overnight.go`），
+  再走 `PUT /api/risk/rules/global-overnight-budget-v1` + `approve`，并同步更新 `RISK_OVERNIGHT_BUDGET_*`
+  （两者不一致时进程拒绝启动）。
+- **关闭**：撤掉全部五个变量并重启。已生效的规则留在库里（不删除、不改写），但不再作为「本部署启用」的声明；
+  若要彻底移除需人工 `PUT/approve` 或按库操作，且属另一次变更。
+- **口径与未覆盖**：`reports/v2/E-V32-1/thresholds.md`（首版是 policy-anchored，实证校准属 `I-V32.P6`/W2）。
+
 ## 2. 看审计
 
 ```bash

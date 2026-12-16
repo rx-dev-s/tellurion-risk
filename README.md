@@ -2,7 +2,7 @@
 
 > 5 分钟了解本服务：[SERVICE.md](SERVICE.md)
 
-> module: `tellurion-risk` ｜ 状态：**✅ 首批实装已收口（QT-42 + G0–G4）——规则 / 快照 / 审计读 / 事件 / 熔断 / 监控 3 端点已落地；鉴权已接（kit 适配 + 全端点策略表）；core 侧消费接线已接（`SVC-CORE-RISK-RETIRE`，2026-11-09，走 `contracts/risk` + `risk.PolicyFromSnapshot`，不经本仓 `ParseBundle`）；剩余 3 项 ⏸ 见 `docs/TASKS.md`**
+> module: `tellurion-risk` ｜ 状态：**✅ 首批实装已收口（QT-42 + G0–G4）——规则 / 快照 / 审计读 / 事件 / 熔断 / 监控 3 端点已落地；鉴权已接（kit 适配 + 全端点策略表）；core 侧消费接线已接（`SVC-CORE-RISK-RETIRE`，2026-11-09，走 `contracts/risk` + `risk.PolicyFromSnapshot`，不经本仓 `ParseBundle`）；活跃台账 1 项 ⛔（`RISK-V35-COOLDOWN-UNWIRED`）+ §3.1 三条 🔶 已交付可判，见 `docs/TASKS.md`**
 
 风控规则的**真相源**：规则定义、限额表、聚合监控与熔断。**同步裁决（`RiskPolicy`）留在 core 进程内**。
 
@@ -56,6 +56,14 @@ docker compose -f deploy/compose.yaml up --build
 | `AUTH_INSECURE_EXPOSURE` | 显式开放声明；只接受 `loopback-published`（无 secret 时第 3 态：写面开放 + 启动 WARN 点名） | 空 |
 | `AUTH_INSECURE` | 是否允许「无 secret 启动」；`false` + 无 secret = 一律拒绝启动 | `true` |
 | `RISK_EVENTS_EXPECTED` | 部署是否声明已接入事件回传（`monitor/*` 的 `configured` 判别位） | `false` |
+| `RISK_OVERNIGHT_BUDGET_ENABLED` | 是否启用隔夜缺数据降级阈值族；开启后启动时 seed `global-overnight-budget-v1`（active）进快照 | `false` |
+| `RISK_OVERNIGHT_BUDGET_THRESHOLD_SET_VERSION` | 阈值集登记键；必须与登记表一致（首版 `ts-2026-12-policy-v1`） | 空（启用时必填） |
+| `RISK_OVERNIGHT_BUDGET_EXPOSURE_CAP_MULTIPLIER` | 降级后仓位上限乘数，`(0,1]`；登记值 `0.5` | 空（启用时必填） |
+| `RISK_OVERNIGHT_BUDGET_LEVERAGE_CAP` | 降级后总杠杆上限，`(0,1.0]`（不放大）；登记值 `1.0` | 空（启用时必填） |
+| `RISK_OVERNIGHT_BUDGET_CONSERVATIVE_DEFAULT` | 缺数据姿态 `halt` / `degrade`；缺省 `halt`（最保守） | `halt` |
+
+隔夜预算的五个变量必须**整体一致**：未启用却配了阈值集、已启用却缺字段、数值越界或与登记值不符
+都在装配期拒绝启动（不静默回退）。口径与校准依据见 `reports/v2/E-V32-1/thresholds.md`。
 
 健康检查用 **HTTP 探针**：`GET /healthz`（进程存活）/ `GET /readyz`（PG 可连 + 迁移已执行；内存档标 `store:"memory"`），两条公开、不鉴权、不限流（G1，2026-11-07）。
 

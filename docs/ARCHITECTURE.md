@@ -50,7 +50,8 @@ internal/
                      `BlacklistListHash`/`VerifyBlacklistListHash`；PIT 生效判定 + 条目入库校验留在本仓）与
                      V-31 复核面（blacklist_review.go：条目入库 / 申诉 / 审批 / 移除 / 历史 +
                      BlacklistStore 端口与 Memory 实现，含 `ListVersion` / `VerifyListVersion` 内容自校验）、
-                     隔夜阈值族（overnight.go：校准白名单 + 「未校准拒绝启用」闸门）、
+                     隔夜阈值族（overnight.go：阈值集登记表 + 「未登记 / 数值不符拒绝启用」闸门 +
+                     显式配置解析与启用 seed；默认关闭）、
                      硬边界与熔断阈值族（bounds.go：委托 contracts `ParseParameterBounds`；三阈值缺键/null
                      = 未登记、显式 0 拒收，`CircuitThresholds` 让「没登记」可判定，不补默认值）、
                       Store 端口（含 Tx 事务语义）+ Memory 实现、Migrations()（**15 条**幂等 DDL：1 schema + 9 表 + 4 索引 + 1 ALTER，实测 `internal/rule/ddl.go`）、
@@ -74,11 +75,13 @@ doc.go               仓级包文档（无代码）
 端口 **8089** 是唯一对外端口（容器内 `-addr 0.0.0.0:8089`，宿主发布 `127.0.0.1:8089`）。
 健康检查是 **HTTP 探针**：`GET /healthz`（进程存活）/ `GET /readyz`（PG 可连 + 迁移已执行；内存档标 `store:"memory"`），
 两条**公开**、不鉴权、不限流（G1，2026-11-07；原 TCP 探针口径作废）。配置只经 env
-（`RISK_DATABASE_URL` / `JWT_SECRET` / `AUTH_INSECURE_EXPOSURE` / `RISK_EVENTS_EXPECTED`），不入镜像、不落库。
+（`RISK_DATABASE_URL` / `JWT_SECRET` / `AUTH_INSECURE_EXPOSURE` / `RISK_EVENTS_EXPECTED` /
+`RISK_OVERNIGHT_BUDGET_*`），不入镜像、不落库。隔夜预算默认关闭；显式启用时启动 seed
+`global-overnight-budget-v1`（active），阈值集必须与 `internal/rule/overnight.go` 的登记表逐字段一致。
 **未落**（2026-11-11 订正）：外部推送通道；`POST /events` 的审计行（事件身份已落 `risk.risk_events.actor`，QT-80）；
 熔断**执行方**与 ACK（X3d，须升格 ADR）。core 侧消费接线已于 **2026-11-09** 落地（`SVC-CORE-RISK-RETIRE`：
 `resolve` 内联 `snapshot` → `risk.PolicyFromSnapshot`，**不走**本仓 `ParseBundle`）；`risk_rules_hash` 生产者见 QT-66。
-清单见 `docs/TASKS.md` 剩余 3 项（均 ⏸）。
+清单见 `docs/TASKS.md`：活跃层 1 项 ⛔（`RISK-V35-COOLDOWN-UNWIRED`）+ §3.1 三条 🔶 已交付可判。
 
 ## 4. 三份契约（功能的边界就在这三份文件里）
 

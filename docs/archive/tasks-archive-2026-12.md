@@ -16,6 +16,7 @@
 | `RISK-V2-W2-BLACKLIST-REVIEW` | 治理黑名单复核面（申诉/审批/移除/历史）+ `E-V31-4` | 2026-12-01 | `eee0e2f` | [原文](#task-RISK-V2-W2-BLACKLIST-REVIEW) |
 | `RISK-V2-W2-BLACKLIST-READ` | `POST /api/risk/blacklist/resolve`（service-only 内容寻址只读面） | 2026-12-16 | PR #5 / merge `536cc1e` | [原文](#task-RISK-V2-W2-BLACKLIST-READ) |
 | `RISK-EVENTS-COVERAGE` | 事件回传链路（`risk_service.events_enabled`）隔离栈一次性验证 | 2026-12-16 | ✅ 隔离栈一次性验证（验完即拆） | [原文](#task-RISK-EVENTS-COVERAGE) |
+| §3.2 黑名单复核面四眼 | JWT 复验必测项（第 1 态真服务 7 条 + 补充四眼正证） | 2026-12-16 | ✅ 实测完成（复用 core JWT 全闸栈） | [原文](#task-SECTION-3.2-BLACKLIST-FOUREYES) |
 
 ---
 
@@ -186,3 +187,69 @@
 > - **③ 破坏验证（关开关）**：重起隔离 risk，`RISK_EVENTS_EXPECTED=false` ⇒ `GET /api/risk/monitor/alerts` 返回 `configured:false`。
 > - **验后清理**：进程全杀、`destroy_env risk-events-1216` 已拆库；未触碰共享 QA 部署与 `tellurion:config/analysis-service.yaml`（出厂仍 `false`）。
 > - **口径**：本条 ✅ 仅指「隔离栈一次性验证已收口」；**不构成生产启用**，生产默认仍关闭，将来要默认开启须另立单。
+
+---
+
+## 四、2026-12-16 §3.2 黑名单复核面四眼实测归档
+
+> 来源：`docs/TASKS.md` §3.2（2026-12-01 登记，2026-12-16 实测 ✅）。按「完成即归档」规则
+> 逐字移入，未改写、未重算证据；活跃层只留指针。证据日志在 QA 主机
+> `~/qa-evidence/2026-12-16/03-risk-3.2-jwt-foureyes.log`（未打印任何 token 值）。
+
+<a id="task-SECTION-3.2-BLACKLIST-FOUREYES"></a>
+
+### 3.2 JWT 复验必测项：黑名单复核面的四眼（与 core「配 `JWT_SECRET` 后全闸复验」联动）✅ 2026-12-16
+
+**状态：✅ 已实测完成（2026-12-16 回填；结果见下方「实测」、`reports/v2/E-V31-4/review.md` §4；原「复核面重开条件 3」已随 `RISK-V2-W2-BLACKLIST-REVIEW` 归档，见 [`#task-RISK-V2-W2-BLACKLIST-REVIEW`](#task-RISK-V2-W2-BLACKLIST-REVIEW) 的重开条件 3）。**
+
+> 背景：core 台账挂着「开放姿态（第 3 态）下验过无人干预、配 `JWT_SECRET` 后必须复验」那一条；
+> 本条是它在 risk 仓的**具体实例**，不能让结论只停在 `docs/api-schema.md` 的注释与「复核面重开条件 3」里（该条随 `RISK-V2-W2-BLACKLIST-REVIEW` 归档）。
+> 建议挂到 core 复验单的「必测项」清单下（跨仓引用写 `tellurion-risk:path`，不双写正文）。
+
+**登记时现状（2026-12-01；实测结论见下方 2026-12-16 节）**：risk 侧复核面只在两种环境下验过——
+① 单测（`internal/httpapi/blacklist_review_test.go`，用 `X-Actor` 头注入身份，非真 JWT）；
+② 第 3 态（`AUTH_INSECURE_EXPOSURE=loopback-published`）下**所有**调用方 actor 恒为 `open-access`，
+四眼原则使审批/移除恒 `409 blacklist_review_conflict`。即：**「开放姿态下验过无人干预」不覆盖复核面，
+真鉴权下的四眼行为未经验过**。
+
+**必测项（第 1 态，`JWT_SECRET` 已配，真服务实跑）**：
+
+1. `POST /api/risk/blacklist/{symbol}/appeals`（trader A 的 token）→ `201`，`status=pending`；
+2. 同端点换 admin B → 新建一条被拒（同标的只许一条待决申诉）→ `409`；
+3. `POST …/appeals/{seq}/approve` 用 **A 的 token** → `409`（自批，四眼）；
+4. 同端点用 **B 的 token** → `200`，`status=approved`、`decided_by=B`、`decided_at` 非空；
+5. `POST …/removals` 用 **A 的 token** → `409`（申诉人不得自己执行移除）；
+6. 同端点用 **B 的 token** → `200`，`status=applied`；`GET …/reviews` 返回申诉 + 移除两条、`seq` 升序；
+7. 无 token → `401`；`viewer` 的 token 调 1/3/5 → `403`；`GET …/reviews` 用 `viewer` → `200`。
+
+**通过判据**：7 条全绿且库内 `risk.blacklist_entries.status='removed'`、`risk.blacklist_reviews` 两条留痕都在。
+**重开条件**：core 起「`JWT_SECRET` 全闸复验」隔离栈时同批执行；本仓不单独起栈（避免写窗口）。
+验收后把结果回填本节与 `reports/v2/E-V31-4/review.md`，并把归档条目 `RISK-V2-W2-BLACKLIST-REVIEW` 的重开条件 3 从「未验证」改为实测结论（2026-12-16 已回填）。
+**执行情况（2026-12-16）**：已在复用的 core JWT 全闸栈执行完毕（未单独起栈），回填见下。
+
+**实测（2026-12-15T17:28Z / 2026-12-16 Asia/Shanghai，已完成）**：复用 QA 的 core JWT 全闸栈
+（`qa` namespace；通过 `tellurion:k8s-gitops` PR 给 risk 注入 `qa-app-secrets/JWT_SECRET` 并移除
+`AUTH_INSECURE_EXPOSURE`，risk 启动日志 `auth=true open-access=false`；同批给 analysis-service /
+worker 注入 `RISK_SERVICE_RESOLVE_TOKEN`，analysis 启动 resolve 正常）。真服务实跑（真 HS256 token：
+trader-a / admin-b / admin-self / viewer）：
+
+1. trader A 申诉 → `201`、`status=pending`、`actor=trader-a`（标的 `QA3232.SH`）；
+2. admin B 重复申诉同标的 → `409 blacklist_review_conflict`；
+3. **契约校正**：trader A 的 token 调 approve 实际 `403`（`policy.go` 审批端点只开 `admin` 档，角色策略
+   先于 handler 执行，四眼判定未到达），**不是**本条原文写的 `409`；按用户口径「契约与指令不一致以契约
+   实测为准」登记，未改策略去迁就文本；
+4. admin B 审批 → `200`、`status=approved`、`decided_by=admin-b`、`decided_at` 非空；
+5. **契约校正**：trader A 的 token 调 removals 实际 `403`（同上，移除端点只开 `admin` 档），不是 `409`；
+6. admin B 移除 → `200`、`status=applied`；viewer `GET …/reviews` → `200`、两条（appeal+removal）、
+   `seq` 升序；库内 `risk.blacklist_entries.status='removed'`、`risk.blacklist_reviews` 2 条；
+7. 无 token → `401`；viewer 调申诉/审批/移除 → 全部 `403`；viewer 读 reviews → `200`。
+
+补充四眼正证（因 3/5 被角色策略提前拒绝，用具备 `admin` 身份的同一 actor 补测 `QA3233.SH`）：
+admin-self 申诉 → `201`；admin-self 自批 → `409 blacklist_review_conflict`（四眼生效）；admin B 审批 →
+`200`；admin-self 自己移除 → `409 blacklist_review_conflict`（四眼生效）；admin B 移除 → `200 applied`；
+库内 `status='removed'` + 2 条留痕。证据日志在 QA 主机
+`/home/ruoxi/qa-evidence/2026-12-16/03-risk-3.2-jwt-foureyes.log`（未打印任何 token 值）。
+
+> **归档记录（2026-12-16）**：本条从 `docs/TASKS.md` §3.2 移入本归档，活跃层只留指针。
+> 归档不改变结论：第 1 态 7 条全绿 + 补充四眼正证；两处契约校正（trader A 审批/移除 `403` 而非 `409`）
+> 以实跑为准。第 3 态（无 secret）下四眼仍不可用，这是显式开放鉴权的已知代价，未放宽策略。

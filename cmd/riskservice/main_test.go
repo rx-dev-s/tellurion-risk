@@ -232,6 +232,108 @@ func TestServeDrainsInFlightRequests(t *testing.T) {
 	}
 }
 
+// ── 隔夜风险预算配置（V-32 / E-V32-3） ─────────────────────────────
+
+var overnightBudgetEnvNames = []string{
+	"RISK_OVERNIGHT_BUDGET_ENABLED",
+	"RISK_OVERNIGHT_BUDGET_THRESHOLD_SET_VERSION",
+	"RISK_OVERNIGHT_BUDGET_EXPOSURE_CAP_MULTIPLIER",
+	"RISK_OVERNIGHT_BUDGET_LEVERAGE_CAP",
+	"RISK_OVERNIGHT_BUDGET_CONSERVATIVE_DEFAULT",
+}
+
+func clearOvernightBudgetEnv(t *testing.T) {
+	t.Helper()
+	for _, name := range overnightBudgetEnvNames {
+		t.Setenv(name, "")
+	}
+}
+
+// TestOvernightBudgetConfigFromEnv_DefaultOff 钉住默认关闭：一个变量都不设 ⇒
+// Enabled=false、阈值集为空；进程不会因此多 seed 任何规则。
+func TestOvernightBudgetConfigFromEnv_DefaultOff(t *testing.T) {
+	clearOvernightBudgetEnv(t)
+	cfg, err := overnightBudgetConfigFromEnv()
+	if err != nil {
+		t.Fatalf("default config: %v", err)
+	}
+	if cfg.Enabled || cfg.ThresholdSetVersion != "" ||
+		cfg.ExposureCapMultiplier != nil || cfg.LeverageCap != nil || cfg.ConservativeDefault != "" {
+		t.Fatalf("default must be fully disabled: %+v", cfg)
+	}
+}
+
+// TestOvernightBudgetConfigFromEnv_Enabled 钉住显式启用：开关与四个阈值字段分开，
+// 缺省姿态归一为 halt（最保守），不是空串。
+func TestOvernightBudgetConfigFromEnv_Enabled(t *testing.T) {
+	clearOvernightBudgetEnv(t)
+	t.Setenv("RISK_OVERNIGHT_BUDGET_ENABLED", "true")
+	t.Setenv("RISK_OVERNIGHT_BUDGET_THRESHOLD_SET_VERSION", rule.CalibratedOvernightThresholdSetV1)
+	t.Setenv("RISK_OVERNIGHT_BUDGET_EXPOSURE_CAP_MULTIPLIER", "0.5")
+	t.Setenv("RISK_OVERNIGHT_BUDGET_LEVERAGE_CAP", "1.0")
+	cfg, err := overnightBudgetConfigFromEnv()
+	if err != nil {
+		t.Fatalf("enabled config: %v", err)
+	}
+	if !cfg.Enabled || cfg.ThresholdSetVersion != rule.CalibratedOvernightThresholdSetV1 ||
+		cfg.ExposureCapMultiplier == nil || *cfg.ExposureCapMultiplier != 0.5 ||
+		cfg.LeverageCap == nil || *cfg.LeverageCap != 1.0 {
+		t.Fatalf("enabled config parsed wrong: %+v", cfg)
+	}
+	if cfg.ConservativeDefault != rule.OvernightConservativeHalt {
+		t.Fatalf("absent posture must normalize to halt, got %q", cfg.ConservativeDefault)
+	}
+}
+
+// TestOvernightBudgetConfigFromEnv_InvalidRefused 钉住「非法配置拒绝启动」：
+// loader 返回 error，main 用 log.Fatalf 退出；不回退缺省值、不猜。
+func TestOvernightBudgetConfigFromEnv_InvalidRefused(t *testing.T) {
+	cases := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{"bad bool", map[string]string{
+			"RISK_OVERNIGHT_BUDGET_ENABLED": "yes",
+		}, "不是布尔值"},
+		{"bad number", map[string]string{
+			"RISK_OVERNIGHT_BUDGET_ENABLED":                 "true",
+			"RISK_OVERNIGHT_BUDGET_THRESHOLD_SET_VERSION":   rule.CalibratedOvernightThresholdSetV1,
+			"RISK_OVERNIGHT_BUDGET_EXPOSURE_CAP_MULTIPLIER": "abc",
+			"RISK_OVERNIGHT_BUDGET_LEVERAGE_CAP":            "1",
+		}, "不是数字"},
+		{"NaN number", map[string]string{
+			"RISK_OVERNIGHT_BUDGET_ENABLED":                 "true",
+			"RISK_OVERNIGHT_BUDGET_THRESHOLD_SET_VERSION":   rule.CalibratedOvernightThresholdSetV1,
+			"RISK_OVERNIGHT_BUDGET_EXPOSURE_CAP_MULTIPLIER": "NaN",
+			"RISK_OVERNIGHT_BUDGET_LEVERAGE_CAP":            "1",
+		}, "不是有限数字"},
+		{"enabled without threshold set", map[string]string{
+			"RISK_OVERNIGHT_BUDGET_ENABLED": "true",
+		}, "THRESHOLD_SET_VERSION"},
+		{"multiplier above one", map[string]string{
+			"RISK_OVERNIGHT_BUDGET_ENABLED":                 "true",
+			"RISK_OVERNIGHT_BUDGET_THRESHOLD_SET_VERSION":   rule.CalibratedOvernightThresholdSetV1,
+			"RISK_OVERNIGHT_BUDGET_EXPOSURE_CAP_MULTIPLIER": "2",
+			"RISK_OVERNIGHT_BUDGET_LEVERAGE_CAP":            "1",
+		}, "exposure_cap_multiplier"},
+		{"disabled but configured", map[string]string{
+			"RISK_OVERNIGHT_BUDGET_THRESHOLD_SET_VERSION": rule.CalibratedOvernightThresholdSetV1,
+		}, "未启用"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			clearOvernightBudgetEnv(t)
+			for name, value := range tc.env {
+				t.Setenv(name, value)
+			}
+			if _, err := overnightBudgetConfigFromEnv(); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("want error containing %q, got %v", tc.want, err)
+			}
+		})
+	}
+}
+
 // TestServeShutdownTimeoutIsLoud 钉住「有界」：排空超时必须返回错误（非 0 退出），
 // 不能无限等，也不能静默把在途请求当作已完成。
 func TestServeShutdownTimeoutIsLoud(t *testing.T) {
