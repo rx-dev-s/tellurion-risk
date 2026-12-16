@@ -47,7 +47,7 @@ verified-by: 2026-12-16 新增名单内容读取端点 `POST /api/risk/blacklist
 > `risk_rules_hash` 写进 `quant.run_provenance`；该列不再恒空串（空串只剩「本部署未接入」一种合法含义，
 > 记 `not_configured`）。**限额装配侧也已接（2026-11-09，`SVC-CORE-RISK-RETIRE`）**：core 走 `resolve` 内联
 > `snapshot` → `contracts/risk.Verify()` + `risk.PolicyFromSnapshot`（**不经**本仓 `ParseBundle`；`risk_manager.*` 已删）。
-> QT-42 施工记录已归档（`docs/archive/tasks-archive-2026-11.md`），剩余 3 项见 `docs/TASKS.md`。
+> QT-42 施工记录已归档（`docs/archive/tasks-archive-2026-11.md`），活跃台账见 `docs/TASKS.md`。
 >
 > 本文件是**目标契约 + 现状**：已实现的行以代码为准，未实现的行是欠账，不允许把欠账当现状描述。
 
@@ -163,10 +163,13 @@ verified-by: 2026-12-16 新增名单内容读取端点 `POST /api/risk/blacklist
   **写路径已接线**（`create` / `update` 都过 `Service` 的时钟判定，`now` 取 `Service.Now`，与审计时间同源）——
   未来 `as_of` → `400 invalid_params`，0 行落库、既有行之 `head_revision` / 审计不动。
   反证见 `TestCreate_RejectsFutureAsOfOnWritePath`（摘掉接线必红）。
-- `overnight_budget` 的阈值集未校准时**拒绝启用**：`approve` 路径已接 `ValidateForActivation`
-  （只拦「即将激活」的 draft/approved 两态；已 active 的重放保持幂等）→ `400 invalid_params`，
-  错误文本点名 `threshold_set_version`、当前校准白名单（今天为**空集**）、该版本负责的三个阈值与补法，
-  被拒时定义 / revision / 审计均不变。校准证据见 `reports/v2/E-V32-1/thresholds.md`。
+- `overnight_budget` 的阈值集未登记（或数值与登记值不符）时**拒绝启用**：`approve` 路径已接
+  `ValidateForActivation`（只拦「即将激活」的 draft/approved 两态；已 active 的重放保持幂等）→ `400 invalid_params`，
+  错误文本点名 `threshold_set_version`、当前登记表、该版本负责的三个阈值与补法，被拒时定义 / revision / 审计均不变。
+  2026-12-16：登记表已有首版 **policy-anchored** 阈值集 `ts-2026-12-policy-v1`（`exposure_cap_multiplier=0.5` /
+  `leverage_cap=1.0`）；未登记版本与「同版本不同数值」仍拒。启用必须由部署显式给出
+  `RISK_OVERNIGHT_BUDGET_*`（**默认关闭**；半配/非法值装配期拒绝启动），启用后启动时 seed
+  `global-overnight-budget-v1` 进快照。校准口径与未覆盖项见 `reports/v2/E-V32-1/thresholds.md`。
 - `list_version_hash` 的**内容编码只有一份**（`contracts v0.13.0` 的 `risk.BlacklistList.Hash()`）：
   本仓写入/校验走 `BlacklistService.ListVersion` / `VerifyListVersion`，不再只做 64 位小写格式检查 —
   格式对、内容对不上（`ErrBlacklistHashMismatch`）同样是坏数据。

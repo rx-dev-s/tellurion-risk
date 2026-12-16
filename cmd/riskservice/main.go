@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -65,6 +66,14 @@ func main() {
 	}
 	defer func() { _ = shutdownTracing(context.Background()) }()
 
+	// 隔夜风险预算的显式配置（V-32 / E-V32-3）。默认关闭：不配置 = 快照里没有
+	// `overnight_budget` 族，core 的降级入口仍是「未配置」语义。任何非法配置都在
+	// 这里拒绝启动（不静默回退）——半配的阈值集比不配更危险。
+	overnightCfg, err := overnightBudgetConfigFromEnv()
+	if err != nil {
+		log.Fatalf("riskservice: overnight budget config: %v", err)
+	}
+
 	// 启动闸（裁-15 + 三态口径）：
 	//   1. 有 secret ⇒ 按 policy 表全闸；
 	//   2. 无 secret + 回环（未显式声明）⇒ 进程能起，写端点 503 auth_unavailable，读端点公开；
@@ -111,6 +120,24 @@ func main() {
 	}
 	log.Printf("riskservice: factory seed v%d applied (created=%v skipped=%v)",
 		rule.FactorySeedVersion, seedReport.Created, seedReport.Skipped)
+	// 隔夜风险预算：只有显式启用才 seed 该族。关闭时连规则都不写，快照保持
+	// 出厂四类、hash 基线不变；启用时阈值集必须与登记表逐字段一致，否则拒绝启动。
+	overCtx, cancelOver := context.WithTimeout(context.Background(), factorySeedTimeout)
+	overReport, err := svc.SeedOvernightBudget(overCtx, overnightCfg)
+	cancelOver()
+	if err != nil {
+		log.Fatalf("riskservice: overnight budget seed: %v", err)
+	}
+	if overnightCfg.Enabled {
+		log.Printf("riskservice: overnight budget ENABLED (threshold_set=%s exposure_cap_multiplier=%v "+
+			"leverage_cap=%v conservative_default=%s created=%v skipped=%v)",
+			overnightCfg.ThresholdSetVersion, *overnightCfg.ExposureCapMultiplier,
+			*overnightCfg.LeverageCap, overnightCfg.ConservativeDefault,
+			overReport.Created, overReport.Skipped)
+	} else {
+		log.Printf("riskservice: overnight budget disabled (default): no overnight_budget rule seeded; " +
+			"downstream degrade requests stay not_configured")
+	}
 	events, err := event.New(event.Options{Store: stores.events})
 	if err != nil {
 		log.Fatalf("riskservice: %v", err)
@@ -266,6 +293,71 @@ func envBoolDefault(name string, def bool) bool {
 // envBool 读布尔开关；缺省与非法值一律 false（非法值告警，不猜）。
 func envBool(name string) bool {
 	return envBoolDefault(name, false)
+}
+
+// overnightBudgetConfigFromEnv 读隔夜预算的显式配置（V-32 / E-V32-3）。
+//
+// 与其余 `RISK_*` 开关的区别：这里**不做**「非法值回退缺省」。阈值集是风控参数，
+// 拼错一个数字就回退到另一组阈值，是静默降级而不是容错；因此任何非法值都返回
+// error，由 main 拒绝启动。默认（一个变量都不设）= 关闭。
+func overnightBudgetConfigFromEnv() (rule.OvernightBudgetConfig, error) {
+	enabled, err := envBoolStrict("RISK_OVERNIGHT_BUDGET_ENABLED")
+	if err != nil {
+		return rule.OvernightBudgetConfig{}, err
+	}
+	multiplier, err := envFloatStrict("RISK_OVERNIGHT_BUDGET_EXPOSURE_CAP_MULTIPLIER")
+	if err != nil {
+		return rule.OvernightBudgetConfig{}, err
+	}
+	leverage, err := envFloatStrict("RISK_OVERNIGHT_BUDGET_LEVERAGE_CAP")
+	if err != nil {
+		return rule.OvernightBudgetConfig{}, err
+	}
+	cfg := rule.OvernightBudgetConfig{
+		Enabled:               enabled,
+		ThresholdSetVersion:   strings.TrimSpace(os.Getenv("RISK_OVERNIGHT_BUDGET_THRESHOLD_SET_VERSION")),
+		ExposureCapMultiplier: multiplier,
+		LeverageCap:           leverage,
+		ConservativeDefault:   strings.TrimSpace(os.Getenv("RISK_OVERNIGHT_BUDGET_CONSERVATIVE_DEFAULT")),
+	}
+	params, err := cfg.Params()
+	if err != nil {
+		return rule.OvernightBudgetConfig{}, err
+	}
+	if cfg.Enabled {
+		// 记录生效姿态（缺省 halt），避免启动日志把「没写」显示成空串。
+		cfg.ConservativeDefault = params.ConservativeDefault
+	}
+	return cfg, nil
+}
+
+// envBoolStrict 读布尔开关：未设置 = false；非法值返回 error（不猜）。
+func envBoolStrict(name string) (bool, error) {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return false, nil
+	}
+	v, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, fmt.Errorf("%s=%q 不是布尔值（want true/false）", name, raw)
+	}
+	return v, nil
+}
+
+// envFloatStrict 读浮点开关：未设置 = nil；非法 / NaN / Inf 返回 error。
+func envFloatStrict(name string) (*float64, error) {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return nil, nil
+	}
+	v, err := strconv.ParseFloat(raw, 64)
+	if err != nil {
+		return nil, fmt.Errorf("%s=%q 不是数字: %v", name, raw, err)
+	}
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return nil, fmt.Errorf("%s=%q 不是有限数字", name, raw)
+	}
+	return &v, nil
 }
 
 // stores 汇总本进程装配的各个 Store；PG 模式下同一个 *pgstore.Store 满足全部端口。
