@@ -6,7 +6,7 @@
 
 风控规则的**真相源**：规则定义、限额表、聚合监控与熔断。**同步裁决（`risk.RiskEngine.CheckOrder`）留在 core 进程内**（接线已裁，见 ODR-075 D1）。
 
-**状态**：✅ 首批实装已收口（QT-42 X3a 规则侧 + X3b 快照侧 + PG Store 事务边界 + X3c 事件回传与监控 + X3d 熔断指令；G0–G4 与 `SVC-RISK-G1/G3/G4` 均于 2026-11-10 收口）。剩余 1 项 ⛔（`RISK-V35-COOLDOWN-UNWIRED`）+ §3.1 三条 🔶 已交付可判，以 `docs/TASKS.md` 为准。
+**状态**：✅ 首批实装已收口（QT-42 X3a 规则侧 + X3b 快照侧 + PG Store 事务边界 + X3c 事件回传与监控 + X3d 熔断指令；G0–G4 与 `SVC-RISK-G1/G3/G4` 均于 2026-11-10 收口）。剩余 1 项 ⛔（`RISK-V35-COOLDOWN-UNWIRED`）+ §3.1 剩 1 条 🔶（`E-V31-3`：订单闸门已真栈验证，回测 as-of 与 run 起点守卫未跑）；`E-V31-2` / `E-V32-3` 已于 2026-12-16 QA 真栈验收 ✅ 并归档，以 `docs/TASKS.md` 为准。
 规则定义 / 版本 / 审批 / 审计 + 快照内容寻址 / `resolve` / `snapshots/{hash}` / `bundle` 三端点 /
 进程内 `ParseBundle` 边界 + `POST /events`（批量、去重键、207）+ `POST /breakers`（幂等键、409）+
 `monitor/exposure` / `alerts` / `evaluate` 三端点（**只读 `risk_events` 聚合/报表**，检测器不搬出 core；

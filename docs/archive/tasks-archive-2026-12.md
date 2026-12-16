@@ -17,6 +17,8 @@
 | `RISK-V2-W2-BLACKLIST-READ` | `POST /api/risk/blacklist/resolve`（service-only 内容寻址只读面） | 2026-12-16 | PR #5 / merge `536cc1e` | [原文](#task-RISK-V2-W2-BLACKLIST-READ) |
 | `RISK-EVENTS-COVERAGE` | 事件回传链路（`risk_service.events_enabled`）隔离栈一次性验证 | 2026-12-16 | ✅ 隔离栈一次性验证（验完即拆） | [原文](#task-RISK-EVENTS-COVERAGE) |
 | §3.2 黑名单复核面四眼 | JWT 复验必测项（第 1 态真服务 7 条 + 补充四眼正证） | 2026-12-16 | ✅ 实测完成（复用 core JWT 全闸栈） | [原文](#task-SECTION-3.2-BLACKLIST-FOUREYES) |
+| `E-V31-2` | `I-V31.P4` 订单闸门：黑名单命中买单被拒 | 2026-12-16 | ✅ QA 真栈验收（`422` + `gate`/`rule` + 对照 `201`） | [原文](#task-E-V31-2) |
+| `E-V32-3` | `I-V32.P5` 缺数据降级：`conservative_default` 降仓而非放行 | 2026-12-16 | ✅ QA 真栈验收（`200 applied=true` / `posture=halt` / `cap_multiplier=0`） | [原文](#task-E-V32-3) |
 
 ---
 
@@ -253,3 +255,65 @@ admin-self 申诉 → `201`；admin-self 自批 → `409 blacklist_review_confli
 > **归档记录（2026-12-16）**：本条从 `docs/TASKS.md` §3.2 移入本归档，活跃层只留指针。
 > 归档不改变结论：第 1 态 7 条全绿 + 补充四眼正证；两处契约校正（trader A 审批/移除 `403` 而非 `409`）
 > 以实跑为准。第 3 态（无 secret）下四眼仍不可用，这是显式开放鉴权的已知代价，未放宽策略。
+
+---
+
+## 五、2026-12-16 QA 真栈验收收口（§3.1 的 `E-V31-2` / `E-V32-3`）
+
+> 来源：`docs/TASKS.md` §3.1 两行（2026-12-01 登记）。依据用户本地 QA 环境「QA 真栈验收报告 2026-12-16」；
+> 本批只改台账与文档，零业务代码、零 DDL、不改 contracts。证据按报告原文引用，本仓不复制 QA 主机日志路径。
+> 归档不改变边界：`E-V31-2` 的订单闸门实现与 `E-V32-3` 的降级执行**都在 core**（`tellurion`），
+> 本仓只提供名单真相 / 阈值集与读取面。
+
+<a id="task-E-V31-2"></a>
+
+### E-V31-2 · `I-V31.P4` 订单闸门（黑名单命中买单被拒）✅ 2026-12-16
+
+| 项 | 原文 |
+|---|---|
+| 设计点 | `I-V31.P4` 订单闸门 |
+| 归属仓 / 落点 | `tellurion:pkg/risk/checkorder.go` |
+| 设计判据 | 命中黑名单的**买单被拒**；名单缺失或 `list_version_hash` 不符 → fail-closed |
+| 重开条件（原） | core 用该端点实现 `HTTPBlacklistReader` 并接进 `ResolveGovernanceSource`，加 `go test ./pkg/risk -run TestBlacklistGate -v` |
+
+**收口证据（QA 真栈验收报告 2026-12-16）**：
+
+- **名单**：`gov-qa-applylimits-1216`，`list_version_hash` 与名单内容自洽（内容寻址可解析）。
+- **命中（被拒）**：`600000.SH` 买单 → `422`、`code=risk_rejected`、`gate=blacklist`、`rule=blacklist`；
+  错误文案含 `list_id`、公告时间与生效时间。
+- **对照（放行）**：不在名单的 `300750.SZ` 买单 → `201`。
+- **装配**：core 启动日志 `governance_blacklist_order_gate:"wired"`，`blacklist_source` 指向本仓
+  `POST /api/risk/blacklist/resolve`。
+- **判据口径**：「`422` + `gate`/`rule` 双字段 + 对照 `201`」三件在同一次真栈运行里同时出现才判通过；
+  只有 `201` 或只有报错文案都不算。
+- **未覆盖（如实登记）**：本轮未单独演练「名单缺失 / `list_version_hash` 不符 ⇒ fail-closed」负例；
+  该负例仍由 core 用例与后续复验覆盖，不因本条 ✅ 视为已验。
+
+> **归档记录（2026-12-16）**：从 `docs/TASKS.md` §3.1 表行移入，活跃层只留 ✅ 指针。
+
+<a id="task-E-V32-3"></a>
+
+### E-V32-3 · `I-V32.P5` 缺数据降级（`conservative_default` 降仓而非放行）✅ 2026-12-16
+
+| 项 | 原文 |
+|---|---|
+| 设计点 | `I-V32.P5` 缺数据降级 |
+| 归属仓 / 落点 | `tellurion:pkg/risk` |
+| 设计判据 | 盘前作业缺数据 → 执行 `conservative_default` **降仓而非放行**，且降级原因可审计 |
+| 重开条件（原） | 本仓侧已满足（阈值集登记 + 显式启用 + 默认关闭）；剩余 = core 打开 `governance.overnight_degrade.enabled` 后补跑一条 `degraded` 证据行 |
+
+**收口证据（QA 真栈验收报告 2026-12-16）**：
+
+- **启用前（两条前置都实测到）**：`409 overnight_not_configured`（快照无 `overnight_budget` 族）与
+  `503 overnight_degrade_disabled`（core 开关关闭）。
+- **按本仓阈值集启用后**：core 调 `POST /api/risk/overnight_degrade` → `200`、`applied=true`、
+  `posture=halt`、`cap_multiplier=0`、`threshold_set_version=ts-2026-12-policy-v1`、`pre=0.12` → `post=0`。
+- **快照**：`POST /api/risk/resolve` 返回的快照含 `global-overnight-budget-v1`（revision 1、scope `global`、
+  type `overnight_budget`、参数与基线一致、`active`、`version_hash=d2069d46…`）。
+- **复跑**：不再出现 `503` / `409`。
+- **判据口径**：`posture=halt` + `cap_multiplier=0` 即「降仓而非放行」；`pre=0.12 → post=0` 是同一次调用的
+  前后值，不是推算值。
+- **未覆盖（如实登记）**：本次真栈取的是该阈值集的 `halt` 姿态，`degrade → 0.5` 中间档未单独取证；
+  「降级原因可审计」的审计行未在本轮证据集中单列，不扩写为已验。
+
+> **归档记录（2026-12-16）**：从 `docs/TASKS.md` §3.1 表行移入，活跃层只留 ✅ 指针。

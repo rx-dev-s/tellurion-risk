@@ -81,7 +81,7 @@ doc.go               仓级包文档（无代码）
 **未落**（2026-11-11 订正）：外部推送通道；`POST /events` 的审计行（事件身份已落 `risk.risk_events.actor`，QT-80）；
 熔断**执行方**与 ACK（X3d，须升格 ADR）。core 侧消费接线已于 **2026-11-09** 落地（`SVC-CORE-RISK-RETIRE`：
 `resolve` 内联 `snapshot` → `risk.PolicyFromSnapshot`，**不走**本仓 `ParseBundle`）；`risk_rules_hash` 生产者见 QT-66。
-清单见 `docs/TASKS.md`：活跃层 1 项 ⛔（`RISK-V35-COOLDOWN-UNWIRED`）+ §3.1 三条 🔶 已交付可判。
+清单见 `docs/TASKS.md`：活跃层 1 项 ⛔（`RISK-V35-COOLDOWN-UNWIRED`）+ §3.1 剩 1 条 🔶（`E-V31-3`）；`E-V31-2` / `E-V32-3` 已于 2026-12-16 QA 真栈验收 ✅ 并归档。
 
 ## 4. 三份契约（功能的边界就在这三份文件里）
 
